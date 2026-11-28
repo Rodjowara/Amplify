@@ -17,6 +17,7 @@ public class AmpManagerTests
     [InlineData("192.168.1")]
     [InlineData("::1")]
     [InlineData(" 10.0.0.1")]
+    [InlineData("10.0.0.1:5000")]
     public async Task AddAsync_InvalidIp_ThrowsInvalidAddress(string ip)
     {
         var exception = await Assert.ThrowsAsync<MaestroException>(() => _manager.AddAsync("amp", ip));
