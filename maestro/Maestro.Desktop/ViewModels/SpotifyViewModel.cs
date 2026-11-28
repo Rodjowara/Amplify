@@ -36,7 +36,15 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
         }
     }
 
-    public void Connect() => _ = _connection.ConnectAsync();
+    public bool IsConnected => _connection.IsConnected;
+
+    public void Connect() => _ = ConnectAsync();
+
+    private async Task ConnectAsync()
+    {
+        await _connection.ConnectAsync();
+        OnPropertyChanged(nameof(IsConnected));
+    }
 
     public void Search(string query) => _ = SearchAsync(query);
 

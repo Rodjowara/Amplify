@@ -80,7 +80,7 @@ ApplicationWindow {
                 PlaylistPage {
                     search: searchModel
                 }
-                PlaceholderPage { title: qsTr("Settings") }
+                SettingsPage { spotify: spotify }
                 AmpPage { amp: nav.selectedAmp }
                 DebugPage {
                     spotify: spotify
