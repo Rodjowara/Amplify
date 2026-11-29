@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Amplify
 
-Item {
+ColumnLayout {
     id: root
 
     property alias orientation: slider.orientation
@@ -10,101 +10,84 @@ Item {
     property alias to: slider.to
     property alias value: slider.value
     property alias stepSize: slider.stepSize
-    readonly property alias pressed: slider.pressed
-    readonly property bool horizontal: slider.horizontal
+    readonly property alias horizontal: slider.horizontal
 
     property string label: ""
     property string unit: ""
-    property string valueText: Math.round(value) + unit
-
-    property alias fillColor: slider.fillColor
-    property alias trackColor: slider.trackColor
-
-    readonly property int stepButtonSize: 24
-    readonly property int defaultStepCount: 10
 
     signal moved()
 
-    function adjustBy(direction) {
-        const delta = slider.stepSize > 0
-            ? slider.stepSize
-            : (slider.to - slider.from) / defaultStepCount
-        const nextValue = Math.min(slider.to, Math.max(slider.from, slider.value + direction * delta))
-        if (nextValue === slider.value)
-            return
-        slider.value = nextValue
-        root.moved()
+    component StepButton: AmplifyButton {
+        variant: AmplifyButton.Variant.Ghost
+        textColor: Theme.colors.textMuted
+        padding: 0
+        implicitWidth: Theme.size.compactControlHeight
+        implicitHeight: Theme.size.compactControlHeight
+        radius: Theme.radius.round
+        Layout.alignment: Qt.AlignCenter
     }
 
-    implicitWidth: layout.implicitWidth
-    implicitHeight: layout.implicitHeight
+    spacing: Theme.spacing.small
 
     GridLayout {
-        id: layout
-        anchors.fill: parent
-        columns: root.horizontal ? 3 : 1
+        columns: root.horizontal ? 2 : 1
         rowSpacing: Theme.spacing.small
         columnSpacing: Theme.spacing.small
+        Layout.fillHeight: false
 
         Text {
-            visible: root.label !== ""
             text: root.label
             color: root.enabled ? Theme.colors.textSubtle : Theme.colors.disabledText
             font.pixelSize: Theme.fontSize.small
             font.capitalization: root.horizontal ? Font.AllUppercase : Font.MixedCase
-            Layout.row: root.horizontal ? 0 : 4
-            Layout.column: 0
-            Layout.columnSpan: root.horizontal ? 2 : 1
-            Layout.alignment: root.horizontal ? (Qt.AlignLeft | Qt.AlignVCenter) : Qt.AlignHCenter
+            elide: Text.ElideRight
+            horizontalAlignment: root.horizontal ? Text.AlignLeft : Text.AlignHCenter
+            Layout.fillWidth: true
         }
 
         Text {
-            text: root.valueText
+            text: Math.round(root.value) + root.unit
             color: root.enabled ? Theme.colors.textMuted : Theme.colors.disabledText
             font.pixelSize: Theme.fontSize.small
-            Layout.row: 0
-            Layout.column: root.horizontal ? 2 : 0
-            Layout.alignment: root.horizontal ? (Qt.AlignRight | Qt.AlignVCenter) : Qt.AlignHCenter
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: !root.horizontal
         }
+    }
 
-        AmplifyButton {
-            variant: AmplifyButton.Variant.Ghost
+    GridLayout {
+        rowSpacing: Theme.spacing.small
+        columnSpacing: Theme.spacing.small
+
+        StepButton {
             text: "-"
-            textColor: Theme.colors.textMuted
-            padding: 0
-            implicitWidth: root.stepButtonSize
-            implicitHeight: root.stepButtonSize
-            radius: Theme.radius.round
-            enabled: root.enabled && slider.value > slider.from
-            Layout.row: root.horizontal ? 1 : 3
+            enabled: slider.value > slider.from
+            Layout.row: root.horizontal ? 0 : 2
             Layout.column: 0
-            Layout.alignment: Qt.AlignCenter
-            onClicked: root.adjustBy(-1)
+            onClicked: {
+                slider.decrease()
+                root.moved()
+            }
         }
 
         AmplifySlider {
             id: slider
-            Layout.row: root.horizontal ? 1 : 2
+            Layout.row: root.horizontal ? 0 : 1
             Layout.column: root.horizontal ? 1 : 0
-            Layout.fillWidth: root.horizontal
+            Layout.fillWidth: true
             Layout.fillHeight: !root.horizontal
             Layout.alignment: Qt.AlignCenter
             onMoved: root.moved()
         }
 
-        AmplifyButton {
-            variant: AmplifyButton.Variant.Ghost
+        StepButton {
             text: "+"
-            textColor: Theme.colors.textMuted
-            padding: 0
-            implicitWidth: root.stepButtonSize
-            implicitHeight: root.stepButtonSize
-            radius: Theme.radius.round
-            enabled: root.enabled && slider.value < slider.to
-            Layout.row: 1
+            enabled: slider.value < slider.to
+            Layout.row: 0
             Layout.column: root.horizontal ? 2 : 0
-            Layout.alignment: Qt.AlignCenter
-            onClicked: root.adjustBy(1)
+            onClicked: {
+                slider.increase()
+                root.moved()
+            }
         }
     }
 }
