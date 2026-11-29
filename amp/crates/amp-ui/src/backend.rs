@@ -37,8 +37,8 @@ impl AmpBackend {
         let backend = Rc::new(RefCell::new(Self { state: state.clone() }));
         Self::attach_qobject(&backend);
         let qt_thread = backend.borrow().get_thread_handle();
-        state.write().expect("state lock poisoned").on_change =
-            Some(Box::new(move || qt_thread.invoke_mut(Self::state_changed)));
+        state.write().expect("state lock poisoned").change_listeners
+            .push(Box::new(move || qt_thread.invoke_mut(Self::state_changed)));
         backend
     }
 }

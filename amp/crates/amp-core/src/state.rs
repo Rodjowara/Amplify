@@ -12,7 +12,7 @@ const DEFAULT_VOLUME_PERCENT: u8 = 50;
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_percent: u8,
-    pub on_change: Option<Box<dyn Fn() + Send + Sync>>,
+    pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl AmpState {
@@ -21,8 +21,8 @@ impl AmpState {
             .ok()
             .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
             .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
-        if let Some(on_change) = &self.on_change {
-            on_change();
+        for notify_listener in &self.change_listeners {
+            notify_listener();
         }
         Ok(())
     }
@@ -30,7 +30,7 @@ impl AmpState {
 
 impl Default for AmpState {
     fn default() -> Self {
-        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, on_change: None }
+        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, change_listeners: Vec::new() }
     }
 }
 

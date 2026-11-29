@@ -3,25 +3,34 @@ use std::time::Duration;
 use amp_audio::output::PlaybackSource;
 use amp_audio::snapcast::SnapcastConnection;
 use amp_core::state::{SharedState, SnapserverAddress};
-use tokio::sync::{Mutex, mpsc};
+use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
 use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse, MonitorStateRequest, MonitorStateResponse, SetVolumeRequest, SetVolumeResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
-const MONITOR_BUFFER_SIZE: usize = 32;
+const MONITOR_BUFFER_SIZE: usize = 1;
 
 pub struct MaestroService {
     state: SharedState,
     slot: PlaybackSource,
     // Held for the whole handshake so concurrent handshakes run one at a time.
     handshake_lock: Mutex<()>,
+    state_changes: watch::Receiver<()>,
 }
 
 impl MaestroService {
     pub fn new(state: SharedState, slot: PlaybackSource) -> Self {
-        Self { state, slot, handshake_lock: Mutex::new(()) }
+        let (change_sender, state_changes) = watch::channel(());
+        state
+            .write()
+            .expect("state lock poisoned")
+            .change_listeners
+            .push(Box::new(move || {
+                change_sender.send_replace(());
+            }));
+        Self { state, slot, handshake_lock: Mutex::new(()), state_changes }
     }
 }
 
@@ -78,9 +87,23 @@ impl AmpService for MaestroService {
     ) -> Result<Response<Self::MonitorStateStream>, Status> {
         let (sender, receiver) = mpsc::channel(MONITOR_BUFFER_SIZE);
 
-       tokio::spawn(async move {
-            let _ = sender.send(Ok(MonitorStateResponse {})).await;
-            sender.closed().await;
+        let state = self.state.clone();
+        let mut state_changes = self.state_changes.clone();
+        state_changes.mark_unchanged();
+
+        tokio::spawn(async move {
+            loop {
+                let response = MonitorStateResponse {
+                    volume: state.read().expect("state lock poisoned").volume_percent.into(),
+                };
+                if sender.send(Ok(response)).await.is_err() {
+                    return;
+                }
+                tokio::select! {
+                    _ = sender.closed() => return,
+                    Ok(()) = state_changes.changed() => {}
+                }
+            }
         });
 
         Ok(Response::new(ReceiverStream::new(receiver)))

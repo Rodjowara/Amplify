@@ -12,7 +12,7 @@ async fn set_volume_updates_state_and_rejects_out_of_range() {
     let port = free_port();
     let state = SharedState::default();
     let (change_sender, change_receiver) = mpsc::channel();
-    state.write().unwrap().on_change = Some(Box::new(move || change_sender.send(()).unwrap()));
+    state.write().unwrap().change_listeners.push(Box::new(move || change_sender.send(()).unwrap()));
     tokio::spawn(amp_control::server::serve(
         format!("127.0.0.1:{port}").parse().unwrap(),
         state.clone(),

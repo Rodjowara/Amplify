@@ -25,7 +25,9 @@ message HandshakeResponse
 }
 
 message MonitorStateRequest { }
-message MonitorStateResponse { }
+message MonitorStateResponse {
+	uint32 volume = 1;
+}
 
 message SetVolumeRequest {
 	uint32 volume = 1;
