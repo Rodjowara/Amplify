@@ -3,12 +3,14 @@ use std::time::Duration;
 use amp_audio::output::PlaybackSource;
 use amp_audio::snapcast::SnapcastConnection;
 use amp_core::state::{SharedState, SnapserverAddress};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, mpsc};
 use tonic::{Request, Response, Status};
+use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse};
+use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse, MonitorStateRequest, MonitorStateResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+const MONITOR_BUFFER_SIZE: usize = 32;
 
 pub struct MaestroService {
     state: SharedState,
@@ -25,6 +27,9 @@ impl MaestroService {
 
 #[tonic::async_trait]
 impl AmpService for MaestroService {
+
+    type MonitorStateStream = ReceiverStream<Result<MonitorStateResponse, Status>>;
+
     async fn handshake(
         &self,
         request: Request<HandshakeRequest>,
@@ -65,5 +70,19 @@ impl AmpService for MaestroService {
         };
 
         Ok(Response::new(response))
+    }
+
+    async fn monitor_state(
+        &self,
+        _request: Request<MonitorStateRequest>,
+    ) -> Result<Response<Self::MonitorStateStream>, Status> {
+        let (sender, receiver) = mpsc::channel(MONITOR_BUFFER_SIZE);
+
+       tokio::spawn(async move {
+            let _ = sender.send(Ok(MonitorStateResponse {})).await;
+            sender.closed().await;
+        });
+
+        Ok(Response::new(ReceiverStream::new(receiver)))
     }
 }

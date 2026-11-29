@@ -7,8 +7,10 @@ Item {
         anchors.centerIn: parent
         spacing: Theme.spacing.normal
 
-        Text {
+        TextInput {
             text: Greeter.message
+            readOnly: true
+            selectByMouse: true
             color: Theme.colors.text
             font.pixelSize: Theme.fontSize.normal
             anchors.horizontalCenter: parent.horizontalCenter
