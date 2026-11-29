@@ -43,7 +43,7 @@ public class ErrorReporterTests
     {
         var reported = new TaskCompletionSource<MaestroException>();
         _reporter.Reported += exception => reported.TrySetResult(exception);
-        var exception = new MaestroException(ErrorCode.StreamInterrupted);
+        var exception = new MaestroException(ErrorCode.FileNotFound);
 
         _reporter.Run(async () =>
         {

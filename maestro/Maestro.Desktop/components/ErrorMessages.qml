@@ -11,9 +11,7 @@ QtObject {
         case "AMP_Unexpected": return qsTr("Amp %1 reported an error: %2").arg(argument("amp")).arg(argument("message"))
         case "FileNotFound": return qsTr("The file \"%1\" could not be found.").arg(argument("path"))
         case "FfmpegNotFound": return qsTr("ffmpeg is not installed. Install it and restart Maestro.")
-        case "SnapserverUnreachable": return qsTr("Can't connect to the audio server.")
-        case "StreamInterrupted": return qsTr("Playback stopped because the connection to the audio server was lost.")
-        case "SnapserverStartFailed": return qsTr("Couldn't start the audio server. Make sure Docker is installed and running.")
+        case "SnapserverStartFailed": return qsTr("Couldn't start the audio server: %1").arg(argument("message"))
         default: return qsTr("Something went wrong.")
         }
     }

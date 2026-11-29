@@ -14,7 +14,6 @@ namespace Maestro.Core.Services.Snapcast;
 /// </summary>
 public sealed class NativeSnapServer(SnapcastStreamOptions stream) : IAsyncDisposable
 {
-    private const int BitsPerByte = 8;
     private const int BufferMs = 1000;
     private const int MaxVolume = 100;
     private const int MaxQueuedMessages = 50;
@@ -24,7 +23,6 @@ public sealed class NativeSnapServer(SnapcastStreamOptions stream) : IAsyncDispo
     private readonly StreamTimeline _timeline = new(stream.SampleRate, Lead);
     private readonly ConcurrentDictionary<Client, bool> _listeningClients = new();
     private readonly CancellationTokenSource _shutdown = new();
-    private readonly int _bytesPerFrame = stream.Channels * stream.BitDepth / BitsPerByte;
     private TcpListener? _listener;
     private Task _acceptLoop = Task.CompletedTask;
     private long _chunksSent;
@@ -51,7 +49,7 @@ public sealed class NativeSnapServer(SnapcastStreamOptions stream) : IAsyncDispo
     /// </summary>
     public async Task SendAsync(ReadOnlyMemory<byte> pcm, CancellationToken ct)
     {
-        var timestamp = _timeline.Stamp(StreamTimeline.NowMicroseconds(), pcm.Length / _bytesPerFrame);
+        var timestamp = _timeline.Stamp(StreamTimeline.NowMicroseconds(), pcm.Length / stream.BytesPerFrame);
         var wait = TimeSpan.FromMicroseconds(timestamp - Lead.TotalMicroseconds - StreamTimeline.NowMicroseconds());
         if (wait > TimeSpan.Zero)
             await Task.Delay(wait, ct);

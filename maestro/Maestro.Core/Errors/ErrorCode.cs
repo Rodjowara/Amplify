@@ -12,8 +12,6 @@ public enum ErrorCode
 
     FileNotFound,
     FfmpegNotFound,
-    SnapserverUnreachable,
-    StreamInterrupted,
 
     SnapserverStartFailed,
 

@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 using Maestro.Core.Errors;
 using Maestro.Core.Models;
 using Maestro.Core.Services.Playback;
+using Maestro.Core.Services.Snapcast;
 
 namespace Maestro.Core.Tests.Services.Playback;
 
@@ -11,7 +13,9 @@ public class LocalFileSourceTests : IDisposable
 {
     private const int IntegrationTimeoutMilliseconds = 10_000;
     private const int TestAudioSeconds = 5;
-    private const int ReadBufferSize = 4096;
+    private const long MicrosecondsPerSecond = 1_000_000;
+    private static readonly TimeSpan PauseDuration = TimeSpan.FromMilliseconds(500);
+    private static readonly SnapcastStreamOptions Stream = new(Port: 0);
 
     private readonly string _audioPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.wav");
 
@@ -20,7 +24,8 @@ public class LocalFileSourceTests : IDisposable
     [Fact]
     public async Task PlayAsync_NonFileUri_ThrowsArgumentException()
     {
-        await using var source = CreateSource(port: 0);
+        await using var server = StartServer();
+        await using var source = new LocalFileSource(Stream, server);
         var track = new Track("id", "title", new Uri("spotify:track:123"));
 
         await Assert.ThrowsAsync<ArgumentException>(() => source.PlayAsync(track, TestContext.Current.CancellationToken));
@@ -29,7 +34,8 @@ public class LocalFileSourceTests : IDisposable
     [Fact]
     public async Task PlayAsync_MissingFile_ThrowsFileNotFound()
     {
-        await using var source = CreateSource(port: 0);
+        await using var server = StartServer();
+        await using var source = new LocalFileSource(Stream, server);
 
         var exception = await Assert.ThrowsAsync<MaestroException>(() => source.PlayAsync(Track.FromFile(_audioPath), TestContext.Current.CancellationToken));
 
@@ -39,57 +45,66 @@ public class LocalFileSourceTests : IDisposable
     [Fact]
     public async Task PauseAndResume_NothingPlaying_DoNothing()
     {
-        await using var source = CreateSource(port: 0);
+        await using var server = StartServer();
+        await using var source = new LocalFileSource(Stream, server);
 
         await source.PauseAsync(TestContext.Current.CancellationToken);
         await source.ResumeAsync(TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public async Task PlayAsync_NoSnapserverListening_ThrowsSnapserverUnreachable()
-    {
-        File.WriteAllBytes(_audioPath, []);
-        await using var source = CreateSource(GetUnusedPort());
-
-        var exception = await Assert.ThrowsAsync<MaestroException>(() => source.PlayAsync(Track.FromFile(_audioPath), TestContext.Current.CancellationToken));
-
-        Assert.Equal(ErrorCode.SnapserverUnreachable, exception.Code);
-    }
-
     [Fact(Timeout = IntegrationTimeoutMilliseconds)]
-    public async Task PlayPauseResume_StreamsPcmToSnapserver()
+    public async Task PlayPauseResume_StreamsChunksToClients()
     {
         await GenerateTestAudioAsync();
-        using var snapserver = new TcpListener(IPAddress.Loopback, 0);
-        snapserver.Start();
-        await using var source = CreateSource(((IPEndPoint)snapserver.LocalEndpoint).Port);
+        await using var server = StartServer();
+        using var client = await ConnectClientAsync(server.Port);
+        await using var source = new LocalFileSource(Stream, server);
 
         await source.PlayAsync(Track.FromFile(_audioPath), TestContext.Current.CancellationToken);
-        using (var playing = await snapserver.AcceptTcpClientAsync(TestContext.Current.CancellationToken))
-        {
-            Assert.True(await ReadAsync(playing) > 0);
+        var beforePause = await ReadWireChunkTimestampAsync(client);
 
-            await source.PauseAsync(TestContext.Current.CancellationToken);
-            while (await ReadAsync(playing) > 0) { }
-        }
-
+        await source.PauseAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(PauseDuration, TestContext.Current.CancellationToken);
         await source.ResumeAsync(TestContext.Current.CancellationToken);
-        using var resumed = await snapserver.AcceptTcpClientAsync(TestContext.Current.CancellationToken);
-        Assert.True(await ReadAsync(resumed) > 0);
+
+        var timestamp = beforePause;
+        while (timestamp - beforePause < PauseDuration.TotalMicroseconds)
+            timestamp = await ReadWireChunkTimestampAsync(client);
     }
 
-    private static LocalFileSource CreateSource(int port) =>
-        new(new SnapcastStreamOptions(Port: port), new ErrorReporter());
-
-    private static int GetUnusedPort()
+    private static NativeSnapServer StartServer()
     {
-        using var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        return ((IPEndPoint)listener.LocalEndpoint).Port;
+        var server = new NativeSnapServer(Stream);
+        server.Start();
+        return server;
     }
 
-    private static async Task<int> ReadAsync(TcpClient client) =>
-        await client.GetStream().ReadAsync(new byte[ReadBufferSize], TestContext.Current.CancellationToken);
+    private static async Task<NetworkStream> ConnectClientAsync(int port)
+    {
+        var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, port, TestContext.Current.CancellationToken);
+        var json = Encoding.UTF8.GetBytes("""{"ID":"test","HostName":"test","ClientName":"test"}""");
+        var hello = new byte[SnapMessages.HeaderSize];
+        hello[0] = (byte)SnapMessageType.Hello;
+        BitConverter.GetBytes((uint)(sizeof(uint) + json.Length)).CopyTo(hello, SnapMessages.HeaderSize - sizeof(uint));
+        var network = tcp.GetStream();
+        await network.WriteAsync(hello.Concat(BitConverter.GetBytes((uint)json.Length)).Concat(json).ToArray(), TestContext.Current.CancellationToken);
+        return network;
+    }
+
+    private static async Task<long> ReadWireChunkTimestampAsync(NetworkStream network)
+    {
+        var header = new byte[SnapMessages.HeaderSize];
+        while (true)
+        {
+            await network.ReadExactlyAsync(header, TestContext.Current.CancellationToken);
+            var parsed = SnapMessages.ReadHeader(header, receivedMicroseconds: 0);
+            var payload = new byte[parsed.PayloadSize];
+            await network.ReadExactlyAsync(payload, TestContext.Current.CancellationToken);
+            if (parsed.Type == SnapMessageType.WireChunk)
+                return BitConverter.ToInt32(payload) * MicrosecondsPerSecond + BitConverter.ToInt32(payload, sizeof(int));
+        }
+    }
 
     private async Task GenerateTestAudioAsync()
     {
