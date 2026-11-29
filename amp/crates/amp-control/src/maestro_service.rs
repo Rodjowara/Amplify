@@ -7,7 +7,7 @@ use tokio::sync::{Mutex, mpsc};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse, MonitorStateRequest, MonitorStateResponse};
+use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse, MonitorStateRequest, MonitorStateResponse, SetVolumeRequest, SetVolumeResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const MONITOR_BUFFER_SIZE: usize = 32;
@@ -84,5 +84,18 @@ impl AmpService for MaestroService {
         });
 
         Ok(Response::new(ReceiverStream::new(receiver)))
+    }
+
+    async fn set_volume(
+        &self,
+        request: Request<SetVolumeRequest>,
+    ) -> Result<Response<SetVolumeResponse>, Status> {
+        self.state
+            .write()
+            .expect("state lock poisoned")
+            .set_volume(request.into_inner().volume)
+            .map_err(Status::invalid_argument)?;
+
+        Ok(Response::new(SetVolumeResponse {}))
     }
 }

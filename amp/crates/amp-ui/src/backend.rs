@@ -1,6 +1,8 @@
 use amp_core::state::SharedState;
-use qtbridge::qobject;
+use qtbridge::{QmlObject, qobject};
+use std::cell::RefCell;
 use std::net::UdpSocket;
+use std::rc::Rc;
 
 #[derive(Default)]
 pub struct Greeter {}
@@ -31,24 +33,30 @@ pub struct AmpBackend {
 }
 
 impl AmpBackend {
-    pub fn new(state: SharedState) -> Self {
-        Self { state }
+    pub fn new(state: SharedState) -> Rc<RefCell<Self>> {
+        let backend = Rc::new(RefCell::new(Self { state: state.clone() }));
+        Self::attach_qobject(&backend);
+        let qt_thread = backend.borrow().get_thread_handle();
+        state.write().expect("state lock poisoned").on_change =
+            Some(Box::new(move || qt_thread.invoke_mut(Self::state_changed)));
+        backend
     }
 }
 
 #[qobject(NoQmlElement)]
 impl AmpBackend {
-    qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = volume_percent_changed);
+    qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
 
     fn volume_percent(&self) -> u8 {
         self.state.read().expect("state lock poisoned").volume_percent
     }
 
     fn set_volume_percent(&mut self, volume_percent: u8) {
-        self.state.write().expect("state lock poisoned").volume_percent = volume_percent;
-        self.volume_percent_changed();
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_volume(volume_percent.into()) {
+            eprintln!("failed to set volume: {e}");
+        }
     }
 
     #[qsignal]
-    fn volume_percent_changed(&mut self);
+    fn state_changed(&mut self);
 }

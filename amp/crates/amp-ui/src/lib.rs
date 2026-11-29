@@ -1,9 +1,7 @@
 mod backend;
 mod models;
 
-use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
 use amp_core::state::SharedState;
 use qtbridge::QApp;
 
@@ -30,7 +28,7 @@ pub fn run(state: SharedState) {
 
     QApp::new()
         .register::<backend::Greeter>()
-        .set_initial_object("backend", Rc::new(RefCell::new(backend::AmpBackend::new(state))))
+        .set_initial_object("backend", backend::AmpBackend::new(state))
         .add_import_path(&shared_qml.to_string_lossy())
         .add_import_path(&amp_qml.to_string_lossy())
         .load_qml(include_bytes!("../qml/main.qml"))
