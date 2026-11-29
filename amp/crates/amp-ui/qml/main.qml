@@ -6,6 +6,8 @@ import Amp
 Window {
     id: window
 
+    required property var backend
+
     readonly property var pages: [
         { title: qsTr("Now Playing"), icon: Icons.music, page: nowPlayingPage },
         { title: qsTr("Channel"), icon: Icons.channel, page: channelPage },
@@ -19,7 +21,7 @@ Window {
 
     Component { id: nowPlayingPage; NowPlayingPage {} }
     Component { id: channelPage; ChannelPage {} }
-    Component { id: levelsPage; LevelsPage {} }
+    Component { id: levelsPage; LevelsPage { backend: window.backend } }
     Component { id: equalizerPage; EqualizerPage {} }
 
     RowLayout {
