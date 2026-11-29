@@ -1,13 +1,27 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
 namespace Maestro.Core.Models;
 
-public class Amp
+public class Amp : INotifyPropertyChanged
 {
-    public Guid Id { get; } = Guid.NewGuid();
-    public string Name { get; }
-    public string Ip { get; }
-    public bool IsOnline { get; private set; }
+    public event PropertyChangedEventHandler? PropertyChanged;
 
-    public event Action? StatusChanged;
+    public Guid Id { get; } = Guid.NewGuid();
+    public string Name { get; set; }
+    public string Ip { get; set; }
+
+    private bool _isOnline;
+    public bool IsOnline
+    {
+        get => _isOnline;
+        set
+        {
+            if (_isOnline == value) return;
+            _isOnline = value;
+            OnPropertyChanged();
+        }
+    }
 
     internal Amp(string name, string ip)
     {
@@ -15,12 +29,6 @@ public class Amp
         Ip = ip;
     }
 
-    internal void SetOnline(bool online)
-    {
-        if (IsOnline == online)
-            return;
-
-        IsOnline = online;
-        StatusChanged?.Invoke();
-    }
+    protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }

@@ -16,7 +16,7 @@ internal class AmpConnectionOptions
     public uint SnapcastPort { get; set; }
 }
 
-internal class AmpConnection : IDisposable
+public class AmpConnection : IDisposable
 {
     private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(2);
@@ -26,8 +26,11 @@ internal class AmpConnection : IDisposable
     private readonly AmpService.AmpServiceClient _client;
     private readonly CancellationTokenSource _cancellation = new();
 
-    public AmpConnection(AmpConnectionOptions options)
+    public Amp Amp { get; }
+
+    internal AmpConnection(Amp amp, AmpConnectionOptions options)
     {
+        Amp = amp;
         _options = options;
 
         _channel = GrpcChannel.ForAddress(_options.ConnectionString, new GrpcChannelOptions
@@ -73,7 +76,7 @@ internal class AmpConnection : IDisposable
             throw new MaestroException(ErrorCode.AMP_Unexpected, new { amp = _options.Host, message = response.Error });
     }
 
-    public async Task MonitorStateAsync(Action<bool> callback)
+    internal async Task MonitorStateAsync()
     {
         var ct = _cancellation.Token;
 
@@ -88,17 +91,15 @@ internal class AmpConnection : IDisposable
                 using var call = _client.MonitorState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
-                    callback(true);
+                    Amp.IsOnline = true;
                 }
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (RpcException) { }
 
-            callback(false);
+            Amp.IsOnline = false;
 
-            try
-            {
-                await Task.Delay(ReconnectDelay, ct);
-            }
+            try { await Task.Delay(ReconnectDelay, ct); }
             catch (OperationCanceledException) { return; }
         }
     }

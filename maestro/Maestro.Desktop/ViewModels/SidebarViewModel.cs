@@ -1,6 +1,6 @@
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
-using Maestro.Core.Models;
+using Maestro.Core.Services;
 using Qt.Quick;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -128,11 +128,11 @@ public class SidebarViewModel : BaseViewModel, INotifyPropertyChanged, IDisposab
         OnPropertyChanged(nameof(AddAmpErrorCode));
     }
 
-    private void OnAmpAdded(Amp amp) => Amps.Add(new AmpViewModel(amp));
+    private void OnAmpAdded(AmpConnection connection) => Amps.Add(new AmpViewModel(connection));
 
-    private void OnAmpRemoved(Amp amp)
+    private void OnAmpRemoved(AmpConnection connection)
     {
-        foreach (var item in Amps.Where(x => x.Id == amp.Id).ToList())
+        foreach (var item in Amps.Where(x => x.Id == connection.Amp.Id).ToList())
         {
             item.Dispose();
             Amps.Remove(item);

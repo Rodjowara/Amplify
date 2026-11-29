@@ -101,7 +101,7 @@ Rectangle {
                 width: ListView.view.width
                 name: item.name
                 ip: item.ip
-                online: item.online
+                online: item.isOnline
                 selected: root.vm.currentPage === "tuning" && root.vm.selectedAmpIp === item.ip
                 onClicked: root.vm.selectAmp(item.ip)
             }

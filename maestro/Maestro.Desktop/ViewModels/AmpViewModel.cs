@@ -1,4 +1,5 @@
 using Maestro.Core.Models;
+using Maestro.Core.Services;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -8,25 +9,26 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private readonly Amp _amp;
+    private readonly AmpConnection _connection;
 
-    internal Guid Id => _amp.Id;
-    public string Name => _amp.Name;
-    public string Ip => _amp.Ip;
-    public bool Online => _amp.IsOnline;
+    internal Guid Id => _connection.Amp.Id;
+    public string Name => _connection.Amp.Name;
+    public string Ip => _connection.Amp.Ip;
+    public bool IsOnline => _connection.Amp.IsOnline;
 
-    internal AmpViewModel(Amp amp)
+    internal AmpViewModel(AmpConnection connection)
     {
-        _amp = amp;
-        _amp.StatusChanged += OnStatusChanged;
+        _connection = connection;
+        _connection.Amp.PropertyChanged += OnAmpPropertyChanged;
     }
 
     public void Dispose()
     {
-        _amp.StatusChanged -= OnStatusChanged;
+        _connection.Amp.PropertyChanged -= OnAmpPropertyChanged;
     }
 
-    private void OnStatusChanged() => OnPropertyChanged(nameof(Online));
+    private void OnAmpPropertyChanged(object? sender, PropertyChangedEventArgs e)
+        => OnPropertyChanged(e.PropertyName);
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
