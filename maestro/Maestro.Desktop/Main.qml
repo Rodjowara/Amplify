@@ -52,6 +52,10 @@ ApplicationWindow {
         id: spotify
     }
 
+    SearchViewModel {
+        id: searchModel
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -74,12 +78,15 @@ ApplicationWindow {
                 Layout.fillHeight: true
 
                 PlaylistPage {
-                    dummy: dummy
-                    playback: playback
+                    search: searchModel
                 }
                 PlaceholderPage { title: qsTr("Settings") }
                 PlaceholderPage { title: qsTr("Tuning") + ": " + nav.selectedAmpIp }
-                DebugPage { spotify: spotify }
+                DebugPage {
+                    spotify: spotify
+                    dummy: dummy
+                    playback: playback
+                }
             }
         }
 

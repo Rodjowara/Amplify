@@ -2,57 +2,102 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Amplify
+import components
 
-// The playlist screen isn't built yet; for now it holds the debug tools
-// (gRPC ping and playing a local file). `dummy` is a DummyViewModel, `playback` a PlaybackViewModel.
 Item {
     id: root
 
-    required property var dummy
-    required property var playback
+    required property var search
+
+    readonly property int searchDebounceMs: 300
+
+    Timer {
+        id: searchDebounce
+        interval: root.searchDebounceMs
+        onTriggered: root.search.search(searchField.text)
+    }
 
     ColumnLayout {
-        anchors.centerIn: parent
-        width: Math.min(parent.width - 2 * Theme.spacing.large, 420)
+        anchors.fill: parent
+        anchors.margins: Theme.spacing.large
         spacing: Theme.spacing.normal
 
-        Label {
-            text: qsTr("Playlist")
-            color: Theme.colors.text
-            font.pixelSize: Theme.fontSize.title
-            Layout.alignment: Qt.AlignHCenter
-            Layout.bottomMargin: Theme.spacing.large
-        }
-
-        Label {
-            text: qsTr("Debug")
-            color: Theme.colors.textSubtle
-            font.pixelSize: Theme.fontSize.small
-            font.capitalization: Font.AllUppercase
-        }
-
-        AmplifyButton {
-            text: qsTr("Send gRPC message")
+        RowLayout {
+            spacing: Theme.spacing.normal
             Layout.fillWidth: true
-            onClicked: root.dummy.ping()
-        }
 
-        Label {
-            text: root.dummy.pingResponse !== "" ? root.dummy.pingResponse : qsTr("No response yet")
-            color: root.dummy.pingResponse !== "" ? Theme.colors.text : Theme.colors.textSubtle
-            font.pixelSize: Theme.fontSize.normal
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.WordWrap
-            Layout.fillWidth: true
+            Label {
+                text: qsTr("Playlist")
+                color: Theme.colors.text
+                font.pixelSize: Theme.fontSize.title
+            }
+
+            Label {
+                visible: root.search.isSpotifyConnected
+                text: qsTr("Spotify connected")
+                color: Theme.colors.primary
+                font.pixelSize: Theme.fontSize.small
+                padding: Theme.spacing.small
+                background: Rectangle {
+                    color: Theme.colors.primarySubtle
+                    radius: Theme.radius.small
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            AmplifyButton {
+                visible: !root.search.isSpotifyConnected
+                text: root.search.isConnecting ? qsTr("Connecting…") : qsTr("Connect Spotify")
+                enabled: !root.search.isConnecting
+                horizontalPadding: Theme.spacing.large
+                onClicked: root.search.connectSpotify()
+            }
         }
 
         TextField {
-            id: trackPath
-            placeholderText: qsTr("Path to a local audio file")
+            id: searchField
+            placeholderText: qsTr("Search Spotify for songs or artists")
             Layout.fillWidth: true
-            Layout.topMargin: Theme.spacing.large
-            onTextChanged: root.playback.trackPath = text
-            onAccepted: if (text.trim() !== "") root.playback.play(text)
+            onTextChanged: searchDebounce.restart()
+        }
+
+        Label {
+            visible: !root.search.isSpotifyConnected
+            text: qsTr("Showing sample results until Spotify is connected.")
+            color: Theme.colors.textSubtle
+            font.pixelSize: Theme.fontSize.small
+        }
+
+        Label {
+            visible: text !== ""
+            text: root.search.isSearching ? qsTr("Searching…")
+                : searchField.text.trim() !== "" && !searchDebounce.running && results.count === 0 ? qsTr("No results")
+                : ""
+            color: Theme.colors.textSubtle
+            font.pixelSize: Theme.fontSize.normal
+        }
+
+        ListView {
+            id: results
+            clip: true
+            spacing: 2
+            model: root.search.results
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            delegate: TrackRow {
+                required property var item
+
+                width: ListView.view.width
+                title: item.title
+                artist: item.artist
+                album: item.album
+                duration: item.duration
+                artSource: item.artUrl
+            }
         }
     }
 }

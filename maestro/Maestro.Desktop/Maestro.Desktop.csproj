@@ -41,6 +41,8 @@
     <Compile Include="ViewModels\BaseViewModel.cs" />
     <Compile Include="ViewModels\DummyViewModel.cs" />
     <Compile Include="ViewModels\SpotifyViewModel.cs" />
+    <Compile Include="ViewModels\SearchViewModel.cs" />
+    <Compile Include="ViewModels\TrackItem.cs" />
   </ItemGroup>
 
   <ItemGroup>

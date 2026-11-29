@@ -1,4 +1,5 @@
 ﻿using Maestro.Core.Errors;
+using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
 using SpotifyAPI.Web;
 using SpotifyAPI.Web.Auth;
@@ -7,17 +8,19 @@ namespace Maestro.Core.Services;
 
 public class SpotifyConnectionOptions
 {
-    public string ClientId { get; set; } = "todo";
+    public string ClientId { get; set; } = "5e4d642ed8bb47ca86ccd0b8476055d6";
     public int RedirectPort => RedirectUri.Port;
     public Uri RedirectUri { get; set; } = new("http://127.0.0.1:5543/callback");
 }
 
 // DOCS: https://johnnycrazy.github.io/SpotifyAPI-NET/
 // TOOD: Maestro exception
-public class SpotifyConnection
+public class SpotifyConnection : ITrackSearch
 {
     private SpotifyConnectionOptions _options = new();
     private SpotifyClient? _client = null;
+
+    public bool IsConnected => _client is not null;
 
     public SpotifyClient Client => _client ?? throw new MaestroException(ErrorCode.SPOTIFY_NotConnected);
 
@@ -51,7 +54,13 @@ public class SpotifyConnection
             var response = await Client.Search.Item(request, ct);
 
             return response.Tracks.Items?
-                .Select(x => new Track(x.Id, x.Name, new Uri(x.Uri)))
+                .Select(x => new Track(x.Id, x.Name, new Uri(x.Uri))
+                {
+                    Artist = string.Join(", ", x.Artists.Select(artist => artist.Name)),
+                    Album = x.Album.Name,
+                    Duration = TimeSpan.FromMilliseconds(x.DurationMs),
+                    ArtUrl = x.Album.Images.MinBy(image => image.Width)?.Url ?? "",
+                })
                 .ToList() ?? [];
         }
         catch (Exception ex)

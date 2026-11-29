@@ -14,6 +14,8 @@ QtObject {
         case "SnapserverUnreachable": return qsTr("Can't connect to the audio server.")
         case "StreamInterrupted": return qsTr("Playback stopped because the connection to the audio server was lost.")
         case "SnapserverStartFailed": return qsTr("Couldn't start the audio server. Make sure Docker is installed and running.")
+        case "SPOTIFY_NotConnected": return qsTr("Spotify is not connected.")
+        case "SPOTIFY_Unexpected": return qsTr("Spotify reported an error: %1").arg(argument("message"))
         default: return qsTr("Something went wrong.")
         }
     }
