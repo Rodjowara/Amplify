@@ -36,7 +36,6 @@
     <Compile Include="ViewModels\PlaybackViewModel.cs" />
     <Compile Include="ViewModels\SidebarViewModel.cs" />
     <Compile Include="Program.cs" />
-    <Compile Include="SnapserverBootstrap.cs" />
     <Compile Include="QtSynchronizationContext.cs" />
     <Compile Include="ViewModels\BaseViewModel.cs" />
     <Compile Include="ViewModels\DummyViewModel.cs" />

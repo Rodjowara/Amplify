@@ -29,12 +29,14 @@ Then run `maestro-run` from `maestro/`.
 
 ## Local file playback
 
-Needs **ffmpeg** on the PATH (`brew install ffmpeg` / `winget install ffmpeg` / `apt install ffmpeg`) and Docker running with snapserver.
+Needs **ffmpeg** on the PATH (`brew install ffmpeg` / `winget install ffmpeg` / `apt install ffmpeg`). Maestro serves snapcast itself on TCP 1704.
 
 1. Start Maestro, paste the path of an audio file into the text field and press **Play**.
-2. Connect a client: `snapclient -h 127.0.0.1` (macOS/Linux) or `docker/snapclient-rs.exe` / Snap.Net (Windows).
+2. Connect a client: `snapclient --host 127.0.0.1` (official snapclient, also on Windows) or Snap.Net.
 
 Expect ~1 s delay (snapclient buffer).
+
+**Sync check:** connect `snapclient.exe --host 127.0.0.1` on the laptop and `snapclient --host <laptop IP>` on another machine, play a long track (or several in a row), and listen side by side for 30+ minutes. They should never drift apart. Server logs (connect/disconnect, queue depth, time requests) go to the debug output.
 
 ---
 
@@ -43,9 +45,8 @@ Expect ~1 s delay (snapclient buffer).
 
 ## TL;DR
 
-- Official **snapserver (C++) does not run on Windows**. Only the client has a Windows build.
-- **Alternative:** use **`snapserver-rs`** (Rust reimplementation, native Windows build). Same project as the `snapcast-client` from AMP (random dude's side project)
-- **Fallback:** official snapserver in **WSL2** with mirrored networking (that would suck tho)
+- Official **snapserver (C++) does not run on Windows**, and in Docker/WSL2 its clock drifts from the host.
+- So Maestro implements the server side of the [binary protocol](https://github.com/snapcast/snapcast/blob/develop/doc/binary_protocol.md) itself (`NativeSnapServer`). Clients stay unchanged.
 
 
 ## 1. Audio flow
@@ -70,7 +71,7 @@ flowchart LR
 | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
 | **Spotify Web API** | Cloud    | Remote control only: search, queue, play/pause, transfer playback. Never delivers audio                     |
 | **librespot**       | Laptop   | Appears as a Spotify Connect speaker. Receives the audio and writes raw PCM to stdout                       |
-| **snapserver**      | Laptop   | Reads PCM, cuts it into chunks, encodes (FLAC), stamps each chunk with a play-at time, sends to all clients |
+| **NativeSnapServer** | Laptop  | Takes 48 kHz/16-bit/stereo PCM, cuts it into 20 ms chunks, stamps each with a play-at time, sends to all clients |
 | **snapcast-client** | Each Amp | Syncs its clock to the server, buffers chunks, plays each at its stamped time.                              |
 | **Amp DSP**         | Each Amp | Picks L/R/woofer from the stereo stream, applies volume, delay, crossover, EQ.                              |
 
@@ -79,19 +80,13 @@ flowchart LR
 
 ## 2. How synchronization works
 
-1. Server reads `chunk_ms` of audio, encodes it (FLAC default, ~26 ms codec latency), and stamps it with server time
+1. Server stamps each 20 ms PCM chunk with `stream start + samples sent / 48000` on one monotonic clock, and sends it ~150 ms ahead of real time
 2. Chunks go over TCP to every client
 3. Each client repeatedly exchanges time messages with the server to compute clock offset
 4. Each chunk is played at `timestamp + buffer`. Default `buffer` is **1000 ms**, so expect ~1 s from play/pause to audible change
 5. Drift is corrected by dropping or duplicating single samples. Typical deviation is < 0.2 ms
 
-**Ports (open on the laptop firewall):**
-
-| Port | Protocol | Purpose |
-|---|---|---|
-| 1704 | TCP | Audio + time sync |
-| 1705 | TCP | JSON-RPC control |
-| 1780 | HTTP/WS | JSON-RPC + Snapweb UI |
+**Port:** 1704 TCP (audio + time sync). There is no JSON-RPC (1705) or Snapweb (1780).
 
 
 ## 3. Platform compatibility
