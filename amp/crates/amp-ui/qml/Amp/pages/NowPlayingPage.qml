@@ -8,7 +8,7 @@ Item {
         spacing: Theme.spacing.normal
 
         TextInput {
-            text: Greeter.message
+            text: Greeter.message !== "" ? Greeter.message : qsTr("No network")
             readOnly: true
             selectByMouse: true
             color: Theme.colors.text

@@ -25,11 +25,13 @@ pub fn run(_state: SharedState) {
         .expect("failed to extract the shared QML files");
     let amp_qml = extract_qml(AMP_QML_FILES, "amplify-amp-qml")
         .expect("failed to extract the amp QML files");
+    let main_qml_url = format!("file:///{}",
+        amp_qml.join("main.qml").to_string_lossy().replace('\\', "/").trim_start_matches('/'));
 
     QApp::new()
         .register::<backend::Greeter>()
         .add_import_path(&shared_qml.to_string_lossy())
         .add_import_path(&amp_qml.to_string_lossy())
-        .load_qml(include_bytes!("../qml/main.qml"))
+        .load_qml_from_file(&main_qml_url)
         .run();
 }
