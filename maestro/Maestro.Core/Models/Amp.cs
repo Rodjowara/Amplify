@@ -23,6 +23,12 @@ public class Amp : INotifyPropertyChanged
         }
     }
 
+    public uint _volume;
+    public uint Volume { 
+        get => _volume; 
+        set { if (_volume == value) return; _volume = value; OnPropertyChanged(); }
+    }
+
     internal Amp(string name, string ip)
     {
         Name = name;

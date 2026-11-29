@@ -4,9 +4,12 @@ package amplify.amp;
 
 option csharp_namespace = "Amplify.Amp";
 
+import "google/protobuf/empty.proto";
+
 service AmpService {
 	rpc Handshake(HandshakeRequest) returns (HandshakeResponse);
 	rpc MonitorState(MonitorStateRequest) returns (stream MonitorStateResponse);
+	rpc SetVolume(SetVolumeRequest) returns (SetVolumeResponse);
 }
 
 message HandshakeRequest
@@ -21,12 +24,10 @@ message HandshakeResponse
 	optional string error = 2;
 }
 
-message MonitorStateRequest
-{
+message MonitorStateRequest { }
+message MonitorStateResponse { }
 
+message SetVolumeRequest {
+	uint32 volume = 1;
 }
-
-message MonitorStateResponse
-{
-	
-}
+message SetVolumeResponse {}
