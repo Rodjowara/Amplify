@@ -95,7 +95,7 @@ public class AmpConnection : IDisposable
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (RpcException) { }
+            catch (Exception exception) when (exception is RpcException or MaestroException) { }
 
             Amp.IsOnline = false;
 
