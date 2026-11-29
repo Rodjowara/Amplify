@@ -42,13 +42,13 @@ Item {
         }
 
         AmplifyButton {
-            text: qsTr("Log in with Spotify")
+            text: root.spotify.isConnected ? qsTr("Log out") : qsTr("Log in with Spotify")
             Layout.fillWidth: true
-            onClicked: root.spotify.connect()
+            onClicked: root.spotify.isConnected ? root.spotify.disconnect() : root.spotify.connect()
         }
 
         Label {
-            text: root.spotify.isConnected ? qsTr("Connected") : qsTr("Not connected")
+            text: root.spotify.isConnected ? qsTr("Connected as %1").arg(root.spotify.displayName) : qsTr("Not connected")
             color: root.spotify.isConnected ? Theme.colors.online : Theme.colors.textSubtle
             font.pixelSize: Theme.fontSize.normal
         }

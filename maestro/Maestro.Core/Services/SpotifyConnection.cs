@@ -19,6 +19,7 @@ public class SpotifyConnection
     private SpotifyClient? _client = null;
 
     public bool IsConnected => _client is not null;
+    public string DisplayName { get; private set; } = "";
 
     public SpotifyClient Client => _client ?? throw new MaestroException(ErrorCode.SPOTIFY_NotConnected);
 
@@ -32,12 +33,22 @@ public class SpotifyConnection
             var token = await new OAuthClient().RequestToken(request);
             var config = SpotifyClientConfig.CreateDefault().WithAuthenticator(new PKCEAuthenticator(_options.ClientId, token));
 
-            _client = new SpotifyClient(config);
+            var client = new SpotifyClient(config);
+            var profile = await client.UserProfile.Current(ct);
+
+            DisplayName = profile.DisplayName ?? profile.Id;
+            _client = client;
         }
         catch (Exception ex)
         {
             throw new MaestroException(ErrorCode.SPOTIFY_Unexpected, new { message = ex.Message }, ex);
         }
+    }
+
+    public void Disconnect()
+    {
+        _client = null;
+        DisplayName = "";
     }
 
     private async Task<string> GetSpotifyCodeAsync(string challenge, CancellationToken ct = default)
