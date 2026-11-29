@@ -8,8 +8,9 @@ amp-audio = { path = "../amp-audio" }
 tonic = "0.14"
 tonic-prost = "0.14"
 prost = "0.14"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 amp-core = {path = "../amp-core"}
+tokio-stream = { version = "0.1.19", default-features = false }
 
 [dev-dependencies]
 snapcast-server = "0.18"

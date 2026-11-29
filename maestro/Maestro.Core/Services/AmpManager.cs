@@ -1,5 +1,6 @@
 ﻿using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
+using Maestro.Core.Models;
 using System.Net;
 using System.Net.Sockets;
 
@@ -7,53 +8,49 @@ namespace Maestro.Core.Services;
 
 public class AmpManager : IAmpManager, IDisposable
 {
-    private readonly List<AmpConnection> _amps = new();
+    private readonly Dictionary<Guid, AmpConnection> _connections = new();
     public event Action<AmpConnection>? Added;
     public event Action<AmpConnection>? Removed;
 
-    public async Task AddAsync(string name, string ip)
+    public Task AddAsync(string name, string ip)
     {
         ValidateIpAddress(ip);
 
-        // TODO: read options
-        var amp = new AmpConnection(new AmpConnectionOptions
+        var amp = new Amp(name, ip);
+
+        var connection = new AmpConnection(amp, new AmpConnectionOptions
         {
-            Name = name,
             ConnectionString = new Uri($"http://{ip}:50051"),
             SnapcastPort = 1704
         });
 
-        try
-        {
-            await amp.HandshakeAsync();
-        }
-        catch
-        {
-            amp.Dispose();
-            throw;
-        }
+        _connections.Add(connection.Amp.Id, connection);
 
-        _amps.Add(amp);
+        Added?.Invoke(connection);
 
-        Added?.Invoke(amp);
+        _ = connection.MonitorStateAsync();
+
+        return Task.CompletedTask;
     }
 
     public Task RemoveAsync(Guid id)
     {
-        var amp = _amps.FirstOrDefault(amp => amp.Id == id);
-        if (amp is null) return Task.CompletedTask;
+        if (!_connections.Remove(id, out var connection)) return Task.CompletedTask;
 
-        _amps.Remove(amp);
-        amp.Dispose();
+        connection.Dispose();
 
-        Removed?.Invoke(amp);
+        Removed?.Invoke(connection);
         return Task.CompletedTask;
     }
 
     public void Dispose()
     {
-        _amps.ForEach(x => x.Dispose());
-        _amps.Clear();
+        foreach (var connection in _connections.Values)
+        {
+            connection.Dispose();
+        }
+
+        _connections.Clear();
     }
 
     // TODO: test
@@ -66,7 +63,7 @@ public class AmpManager : IAmpManager, IDisposable
             throw new MaestroException(ErrorCode.AMP_InvalidAddress, new { address = ip });
         }
 
-        if (_amps.Any(amp => amp.Host == ip))
+        if (_connections.Values.Any(x => x.Amp.Ip == ip))
         {
             throw new MaestroException(ErrorCode.AMP_AlreadyAdded, new { address = ip });
         }

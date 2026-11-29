@@ -63,6 +63,7 @@ dependencies = [
  "prost",
  "snapcast-server",
  "tokio",
+ "tokio-stream",
  "tonic",
  "tonic-prost",
  "tonic-prost-build",

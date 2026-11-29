@@ -1,4 +1,3 @@
-use amp_core::CONTROL_PORT;
 use qtbridge::qobject;
 use std::net::UdpSocket;
 
@@ -13,7 +12,7 @@ fn ip_address() -> String {
             socket.connect(ROUTE_PROBE_ADDRESS)?;
             socket.local_addr()
         })
-        .map(|address| format!("{}:{CONTROL_PORT}", address.ip()))
+        .map(|address| address.ip().to_string())
         .unwrap_or_else(|_| "No network".into())
 }
 

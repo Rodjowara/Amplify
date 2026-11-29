@@ -1,9 +1,7 @@
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Services;
-using Maestro.Desktop.Models;
 using Qt.Quick;
-using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Net;
@@ -22,25 +20,26 @@ namespace Maestro.Desktop.ViewModels;
 // TODO: split into AmpViewModel and NavigationViewModel? (could be clenaer later when we add more logic)
 
 [QmlElement]
-public class SidebarViewModel : BaseViewModel, INotifyPropertyChanged
+public class SidebarViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private readonly IAmpStatusChecker _statusChecker;
     private readonly IAmpManager _ampManager;
 
-    public ObservableCollection<AmpItem> Amps { get; } = new();
-
-    private readonly ConcurrentDictionary<string, bool> _onlineByIp = new();
+    public ObservableCollection<AmpViewModel> Amps { get; } = new();
 
     public SidebarViewModel()
     {
-        _statusChecker = GetRequiredService<IAmpStatusChecker>();
         _ampManager = GetRequiredService<IAmpManager>();
 
-        // TODO: unsubscribe
         _ampManager.Added += OnAmpAdded;
         _ampManager.Removed += OnAmpRemoved;
+    }
+
+    public void Dispose()
+    {
+        _ampManager.Added -= OnAmpAdded;
+        _ampManager.Removed -= OnAmpRemoved;
     }
 
     private string _currentPage = "playlist";
@@ -123,36 +122,21 @@ public class SidebarViewModel : BaseViewModel, INotifyPropertyChanged
 
     public void ClearAddAmpError() => SetAddAmpError(null);
 
-    // A real status check can finish on a thread pool thread, so results are only stored there
-    // and applied on the next call, which QML makes on the UI thread. Qt Bridge's list model
-    // ignores property changes on items, so a changed amp is replaced to update its row.
-    public void RefreshStatus()
-    {
-        for (var i = 0; i < Amps.Count; i++)
-        {
-            var amp = Amps[i];
-            if (_onlineByIp.TryGetValue(amp.Ip, out var online) && online != amp.Online)
-                Amps[i] = new AmpItem { Name = amp.Name, Ip = amp.Ip, Online = online };
-            _ = CheckOnlineAsync(amp.Ip);
-        }
-    }
-
-    private async Task CheckOnlineAsync(string ip) => _onlineByIp[ip] = await _statusChecker.IsOnlineAsync(ip);
-
     private void SetAddAmpError(MaestroException? error)
     {
         _addAmpError = error;
         OnPropertyChanged(nameof(AddAmpErrorCode));
     }
 
-    private void OnAmpAdded(AmpConnection connection)
-    {
-        Amps.Add(new AmpItem { Name = connection.Name, Ip = connection.Host });
-    }
+    private void OnAmpAdded(AmpConnection connection) => Amps.Add(new AmpViewModel(connection));
 
     private void OnAmpRemoved(AmpConnection connection)
     {
-        // TODO: remove by id (connection.Id), add id to amps
+        foreach (var item in Amps.Where(x => x.Id == connection.Amp.Id).ToList())
+        {
+            item.Dispose();
+            Amps.Remove(item);
+        }
     }
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)
