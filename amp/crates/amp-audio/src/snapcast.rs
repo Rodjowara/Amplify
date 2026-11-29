@@ -158,7 +158,9 @@ impl SnapcastConnection {
 
         if stream_rate == output_sample_rate && stream_channels == output_channels {
             let mut raw_bytes = vec![0u8; output_frames * bytes_per_frame];
-            stream.get_player_chunk_or_silence(
+            pull_stream_bytes(
+                &mut stream,
+                &mut self.resampler,
                 server_now_usec,
                 dac_latency_usec,
                 &mut raw_bytes,
@@ -176,7 +178,9 @@ impl SnapcastConnection {
         );
         let mut input_samples = vec![0.0; input_frames * stream_channels];
         let mut raw_bytes = vec![0u8; input_frames * bytes_per_frame];
-        stream.get_player_chunk_or_silence(
+        pull_stream_bytes(
+            &mut stream,
+            &mut self.resampler,
             server_now_usec,
             dac_latency_usec,
             &mut raw_bytes,
@@ -197,6 +201,22 @@ impl SnapcastConnection {
     pub async fn stop(&self) {
         let _ = self.command_tx.send(ClientCommand::Stop).await;
         self.task.abort();
+    }
+}
+
+fn pull_stream_bytes(
+    stream: &mut Stream,
+    resampler: &mut Resampler,
+    server_now_usec: i64,
+    dac_latency_usec: i64,
+    raw_bytes: &mut [u8],
+    frames: u32,
+) {
+    let active =
+        stream.get_player_chunk_or_silence(server_now_usec, dac_latency_usec, raw_bytes, frames);
+    if !active && stream.chunk_count() == 0 {
+        stream.clear();
+        *resampler = Resampler::default();
     }
 }
 

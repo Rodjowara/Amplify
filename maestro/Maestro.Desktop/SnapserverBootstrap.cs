@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using Maestro.Core.Models;
 using Maestro.Core.Errors;
@@ -17,7 +17,7 @@ public class SnapcastBootstrap(SnapcastStreamOptions stream) : IAsyncDisposable
           "apk add --no-cache --repository https://dl-cdn.alpinelinux.org/alpine/edge/testing snapcast-server librespot",
 
           // snapserver config: one stream, built from the shared options
-          $"printf '[stream]\\nsource = {stream.ToSourceUri()}\\n' > /etc/snapserver.conf",
+          $"printf '[stream]\\nbuffer = {stream.BufferMs}\\nsource = {stream.ToSourceUri()}\\n' > /etc/snapserver.conf",
           // start service
           "exec snapserver");
 

@@ -16,7 +16,8 @@ public sealed record SnapcastStreamOptions(
     int Port = 4953,
     int SampleRate = 48000,
     int BitDepth = 16,
-    int Channels = 2)
+    int Channels = 2,
+    int BufferMs = 250)
 {
     /// <summary>
     /// The <c>source = ...</c> value for snapserver.conf. In <c>mode=server</c> snapserver

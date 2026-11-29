@@ -15,6 +15,12 @@ namespace Maestro.Core.Services.Playback;
 /// </summary>
 public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter errors) : IPlaybackSource, IAsyncDisposable
 {
+    private const int ChunkDurationMs = 20;
+    private const int PreRollChunks = 2;
+    private const int SilentFlushChunks = 2;
+    private const int BitsPerByte = 8;
+    private const int MillisecondsPerSecond = 1000;
+
     // Makes sure only one PlayAsync/Stop runs at a time.
     private readonly SemaphoreSlim _lock = new(1, 1);
 
@@ -95,24 +101,30 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
         _lock.Dispose();
     }
 
-    /// <summary>Plays <paramref name="track"/> from <see cref="_startOffset"/>.</summary>
+    private int BytesPerChunk =>
+        stream.SampleRate * stream.Channels * (stream.BitDepth / BitsPerByte) * ChunkDurationMs / MillisecondsPerSecond;
+
     private async Task StartCoreAsync(Track track, CancellationToken ct)
     {
-        // Connect first: if snapserver isn't reachable, fail before starting ffmpeg.
-        var tcp = new TcpClient();
+        var ffmpeg = StartFfmpeg(track.Location.LocalPath, _startOffset);
+        var tcp = new TcpClient { NoDelay = true };
         try
         {
+            var buffer = new byte[BytesPerChunk];
+            var initialBytes = await ffmpeg.StandardOutput.BaseStream
+                .ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
             await ConnectToSnapserverAsync(tcp, ct);
-            var ffmpeg = StartFfmpeg(track.Location.LocalPath, _startOffset);
 
             _playback = new CancellationTokenSource();
             _sinceStart.Restart();
-            // Runs in the background until the track ends or is replaced/stopped.
-            _pump = PumpAsync(ffmpeg, tcp, _playback.Token);
+            _pump = PumpAsync(ffmpeg, tcp, buffer, initialBytes, _playback.Token);
         }
         catch
         {
             tcp.Dispose();
+            if (!ffmpeg.HasExited)
+                ffmpeg.Kill(entireProcessTree: true);
+            ffmpeg.Dispose();
             throw;
         }
     }
@@ -146,14 +158,13 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
             CreateNoWindow = true,
         };
 
-        // -re: read at real-time speed, so the whole file isn't pushed into the socket at once.
         // -ss before -i: seek in the input, so resuming doesn't decode everything before the offset.
         // -vn: ignore video streams (e.g. album art embedded in mp3/m4a).
         // s16le: signed 16-bit little-endian PCM, which matches sampleformat ...:16:...
         string[] args =
         [
             "-hide_banner", "-loglevel", "error",
-            "-re", "-ss", startOffset.TotalSeconds.ToString(CultureInfo.InvariantCulture),
+            "-ss", startOffset.TotalSeconds.ToString(CultureInfo.InvariantCulture),
             "-i", path, "-vn",
             "-f", $"s{stream.BitDepth}le",
             "-ar", stream.SampleRate.ToString(),
@@ -173,15 +184,49 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
         }
     }
 
-    /// <summary>Copies ffmpeg's PCM output to snapserver until the file ends or playback is cancelled.</summary>
-    private async Task PumpAsync(Process ffmpeg, TcpClient tcp, CancellationToken ct)
+    private async Task PumpAsync(Process ffmpeg, TcpClient tcp, byte[] buffer, int initialBytes, CancellationToken ct)
     {
         using (tcp)
         using (ffmpeg)
         {
+            var streamBroken = false;
             try
             {
-                await ffmpeg.StandardOutput.BaseStream.CopyToAsync(tcp.GetStream(), ct);
+                if (initialBytes == 0)
+                    return;
+
+                var input = ffmpeg.StandardOutput.BaseStream;
+                var output = tcp.GetStream();
+                if (initialBytes < buffer.Length)
+                    buffer.AsSpan(initialBytes).Clear();
+                await output.WriteAsync(buffer, ct);
+                if (initialBytes < buffer.Length)
+                    return;
+
+                var paceClock = Stopwatch.StartNew();
+                long chunksSent = 1;
+
+                while (true)
+                {
+                    var bytesRead = await input.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
+                    if (bytesRead == 0)
+                        break;
+
+                    if (chunksSent >= PreRollChunks)
+                    {
+                        var due = TimeSpan.FromMilliseconds((chunksSent - PreRollChunks + 1) * ChunkDurationMs);
+                        var remaining = due - paceClock.Elapsed;
+                        if (remaining > TimeSpan.Zero)
+                            await Task.Delay(remaining, ct);
+                    }
+
+                    if (bytesRead < buffer.Length)
+                        buffer.AsSpan(bytesRead).Clear();
+                    await output.WriteAsync(buffer, ct);
+                    chunksSent++;
+                    if (bytesRead < buffer.Length)
+                        break;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -189,11 +234,23 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
             }
             catch (Exception ex) when (ex is IOException or SocketException)
             {
+                streamBroken = true;
                 // snapserver closed the connection
                 errors.Report(new MaestroException(ErrorCode.StreamInterrupted, new { message = ex.Message }, ex));
             }
             finally
             {
+                if (!streamBroken && initialBytes > 0)
+                {
+                    try
+                    {
+                        await tcp.GetStream().WriteAsync(new byte[buffer.Length * SilentFlushChunks]);
+                    }
+                    catch (Exception ex) when (ex is IOException or SocketException or ObjectDisposedException)
+                    {
+                    }
+                }
+
                 if (!ffmpeg.HasExited)
                     ffmpeg.Kill(entireProcessTree: true);
             }
