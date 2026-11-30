@@ -3,28 +3,42 @@ use std::time::Duration;
 use amp_audio::output::PlaybackSource;
 use amp_audio::snapcast::SnapcastConnection;
 use amp_core::state::{SharedState, SnapserverAddress};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
+use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse};
+use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse, MonitorStateRequest, MonitorStateResponse, SetVolumeRequest, SetVolumeResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+const MONITOR_BUFFER_SIZE: usize = 1;
 
 pub struct MaestroService {
     state: SharedState,
     slot: PlaybackSource,
     // Held for the whole handshake so concurrent handshakes run one at a time.
     handshake_lock: Mutex<()>,
+    state_changes: watch::Receiver<()>,
 }
 
 impl MaestroService {
     pub fn new(state: SharedState, slot: PlaybackSource) -> Self {
-        Self { state, slot, handshake_lock: Mutex::new(()) }
+        let (change_sender, state_changes) = watch::channel(());
+        state
+            .write()
+            .expect("state lock poisoned")
+            .change_listeners
+            .push(Box::new(move || {
+                change_sender.send_replace(());
+            }));
+        Self { state, slot, handshake_lock: Mutex::new(()), state_changes }
     }
 }
 
 #[tonic::async_trait]
 impl AmpService for MaestroService {
+
+    type MonitorStateStream = ReceiverStream<Result<MonitorStateResponse, Status>>;
+
     async fn handshake(
         &self,
         request: Request<HandshakeRequest>,
@@ -68,5 +82,46 @@ impl AmpService for MaestroService {
         };
 
         Ok(Response::new(response))
+    }
+
+    async fn monitor_state(
+        &self,
+        _request: Request<MonitorStateRequest>,
+    ) -> Result<Response<Self::MonitorStateStream>, Status> {
+        let (sender, receiver) = mpsc::channel(MONITOR_BUFFER_SIZE);
+
+        let state = self.state.clone();
+        let mut state_changes = self.state_changes.clone();
+        state_changes.mark_unchanged();
+
+        tokio::spawn(async move {
+            loop {
+                let response = MonitorStateResponse {
+                    volume: state.read().expect("state lock poisoned").volume_percent.into(),
+                };
+                if sender.send(Ok(response)).await.is_err() {
+                    return;
+                }
+                tokio::select! {
+                    _ = sender.closed() => return,
+                    Ok(()) = state_changes.changed() => {}
+                }
+            }
+        });
+
+        Ok(Response::new(ReceiverStream::new(receiver)))
+    }
+
+    async fn set_volume(
+        &self,
+        request: Request<SetVolumeRequest>,
+    ) -> Result<Response<SetVolumeResponse>, Status> {
+        self.state
+            .write()
+            .expect("state lock poisoned")
+            .set_volume(request.into_inner().volume)
+            .map_err(Status::invalid_argument)?;
+
+        Ok(Response::new(SetVolumeResponse {}))
     }
 }

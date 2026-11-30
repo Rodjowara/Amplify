@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+amp-core = { path = "../amp-core" }
 snapcast-client = "0.18"
 snapcast-proto = "0.18"
 cpal = "0.15"

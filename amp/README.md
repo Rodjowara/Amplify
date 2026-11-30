@@ -192,3 +192,14 @@ sequenceDiagram
     C-->>Spk: chunk for the moment it reaches the speaker, as f32
   end
 ```
+
+## Translations
+All visible text uses `qsTr()`. The amp loads `i18n/qml_<lang>.qm` next to `main.qml` and follows `Qt.uiLanguage`.
+
+To add a language, from `amp/crates/amp-ui`:
+1. `lupdate qml ../../../shared/qml -ts qml/i18n/qml_<lang>.ts` (create `qml/i18n` first)
+2. Translate the `.ts` file with Qt Linguist.
+3. `lrelease qml/i18n/qml_<lang>.ts`
+4. Commit the `.ts` and `.qm` files.
+
+Use the tools from Qt 6 (`<Qt>/6.12.0/<compiler>/bin`). Other Qt installs on the PATH, like Anaconda's Qt 5, fail on `pragma ComponentBehavior`.

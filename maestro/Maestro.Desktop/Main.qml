@@ -78,7 +78,7 @@ ApplicationWindow {
                     playback: playback
                 }
                 PlaceholderPage { title: qsTr("Settings") }
-                PlaceholderPage { title: qsTr("Tuning") + ": " + nav.selectedAmpIp }
+                AmpPage { amp: nav.selectedAmp }
                 DebugPage { spotify: spotify }
             }
         }
