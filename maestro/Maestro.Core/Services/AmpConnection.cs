@@ -91,6 +91,7 @@ public class AmpConnection : IDisposable
                 using var call = _client.MonitorState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
+                    Amp.Volume = response.Volume;
                     Amp.IsOnline = true;
                 }
             }
