@@ -32,10 +32,6 @@ ApplicationWindow {
         onPendingChanged: Qt.callLater(executeLate)
     }
 
-    DummyViewModel {
-        id: dummy
-    }
-
     PlaybackViewModel {
         id: playback
     }
@@ -84,7 +80,6 @@ ApplicationWindow {
                 AmpPage { amp: nav.selectedAmp }
                 DebugPage {
                     spotify: spotify
-                    dummy: dummy
                     playback: playback
                 }
             }

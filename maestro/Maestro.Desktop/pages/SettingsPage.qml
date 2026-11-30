@@ -31,6 +31,11 @@ Item {
         ComboBox {
             model: ["English", "Italian", "Swedish", "Croatian"]
             Layout.fillWidth: true
+            palette.light: Theme.colors.primary
+            palette.midlight: Theme.colors.primary
+            palette.highlightedText: Theme.colors.primaryText
+            palette.mid: Theme.colors.primarySubtle
+            indicator: null
         }
 
         Label {
