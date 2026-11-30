@@ -13,6 +13,7 @@ ItemDelegate {
     property bool selected: false
 
     implicitHeight: Theme.size.controlHeight
+    verticalPadding: 0
     focusPolicy: Qt.NoFocus
 
     background: Rectangle {

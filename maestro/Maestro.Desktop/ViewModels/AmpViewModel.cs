@@ -15,6 +15,7 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
     public string Name => _connection.Amp.Name;
     public string Ip => _connection.Amp.Ip;
     public bool IsOnline => _connection.Amp.IsOnline;
+    public uint Volume => _connection.Amp.Volume;
 
     internal AmpViewModel(AmpConnection connection)
     {
@@ -26,6 +27,8 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
     {
         _connection.Amp.PropertyChanged -= OnAmpPropertyChanged;
     }
+
+    public void SetVolume(uint volume) => _ = _connection.SetVolumeAsync(volume);
 
     private void OnAmpPropertyChanged(object? sender, PropertyChangedEventArgs e)
         => OnPropertyChanged(e.PropertyName);

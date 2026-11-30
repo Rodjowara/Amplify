@@ -81,12 +81,8 @@ ApplicationWindow {
                     search: searchModel
                 }
                 PlaceholderPage { title: qsTr("Settings") }
-                PlaceholderPage { title: qsTr("Tuning") + ": " + nav.selectedAmpIp }
-                DebugPage {
-                    spotify: spotify
-                    dummy: dummy
-                    playback: playback
-                }
+                AmpPage { amp: nav.selectedAmp }
+                DebugPage { spotify: spotify }
             }
         }
 

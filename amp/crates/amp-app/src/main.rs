@@ -9,7 +9,7 @@ fn main() {
     let state = SharedState::default();
     let slot = PlaybackSource::default();
 
-    let _output_stream = start_output(slot.clone());
+    let _output_stream = start_output(slot.clone(), state.clone());
 
     let addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, CONTROL_PORT));
     amp_control::server::spawn(addr, state.clone(), slot);

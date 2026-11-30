@@ -10,6 +10,7 @@ pub fn free_port() -> u16 {
 }
 
 /// Starts an embedded snapserver on a random port and returns that port.
+#[allow(dead_code)]
 pub async fn start_test_snapserver() -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();

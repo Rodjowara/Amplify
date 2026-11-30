@@ -2,11 +2,14 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use std::sync::{Arc, Mutex};
 
+use amp_core::state::SharedState;
+
+use crate::dsp::volume::apply_volume;
 use crate::snapcast::SnapcastConnection;
 
 pub type PlaybackSource = Arc<Mutex<Option<SnapcastConnection>>>;
 
-pub fn start_output(slot: PlaybackSource) -> Option<cpal::Stream> {
+pub fn start_output(slot: PlaybackSource, state: SharedState) -> Option<cpal::Stream> {
     let device = cpal::default_host().default_output_device()?;
     let config = device.default_output_config().ok()?;
     println!("[Audio] Output: {:?}", config.config());
@@ -14,10 +17,14 @@ pub fn start_output(slot: PlaybackSource) -> Option<cpal::Stream> {
     let stream_config: cpal::StreamConfig = config.into();
     let output_sample_rate = stream_config.sample_rate.0;
     let output_channels = stream_config.channels;
+    let mut volume_percent = state.read().expect("state lock poisoned").volume_percent;
     let stream = device
         .build_output_stream(
             &stream_config,
             move |data: &mut [f32], callback_info: &cpal::OutputCallbackInfo| {
+                if let Ok(state) = state.try_read() {
+                    volume_percent = state.volume_percent;
+                }
                 if let Ok(mut guard) = slot.try_lock()
                     && let Some(client) = guard.as_mut()
                 {
@@ -27,6 +34,7 @@ pub fn start_output(slot: PlaybackSource) -> Option<cpal::Stream> {
                         output_sample_rate,
                         output_channels,
                     );
+                    apply_volume(data, volume_percent);
                     return;
                 }
                 data.fill(0.0);
