@@ -82,7 +82,11 @@ ApplicationWindow {
                 }
                 PlaceholderPage { title: qsTr("Settings") }
                 AmpPage { amp: nav.selectedAmp }
-                DebugPage { spotify: spotify }
+                DebugPage {
+                    spotify: spotify
+                    dummy: dummy
+                    playback: playback
+                }
             }
         }
 
