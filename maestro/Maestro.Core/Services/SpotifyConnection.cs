@@ -1,5 +1,4 @@
 ﻿using Maestro.Core.Errors;
-using Maestro.Core.Models;
 using SpotifyAPI.Web;
 using SpotifyAPI.Web.Auth;
 
@@ -7,7 +6,7 @@ namespace Maestro.Core.Services;
 
 public class SpotifyConnectionOptions
 {
-    public string ClientId { get; set; } = "todo";
+    public string ClientId { get; set; } = "5e4d642ed8bb47ca86ccd0b8476055d6";
     public int RedirectPort => RedirectUri.Port;
     public Uri RedirectUri { get; set; } = new("http://127.0.0.1:5543/callback");
 }
@@ -18,6 +17,8 @@ public class SpotifyConnection
 {
     private SpotifyConnectionOptions _options = new();
     private SpotifyClient? _client = null;
+
+    public bool IsConnected => _client is not null;
 
     public SpotifyClient Client => _client ?? throw new MaestroException(ErrorCode.SPOTIFY_NotConnected);
 
@@ -32,27 +33,6 @@ public class SpotifyConnection
             var config = SpotifyClientConfig.CreateDefault().WithAuthenticator(new PKCEAuthenticator(_options.ClientId, token));
 
             _client = new SpotifyClient(config);
-        }
-        catch (Exception ex)
-        {
-            throw new MaestroException(ErrorCode.SPOTIFY_Unexpected, new { message = ex.Message }, ex);
-        }
-    }
-
-    public async Task<List<Track>> SearchTracksAsync(string query, int limit, CancellationToken ct = default)
-    {
-        try
-        {
-            var request = new SearchRequest(SearchRequest.Types.Track, query)
-            {
-                Limit = limit,
-            };
-
-            var response = await Client.Search.Item(request, ct);
-
-            return response.Tracks.Items?
-                .Select(x => new Track(x.Id, x.Name, new Uri(x.Uri)))
-                .ToList() ?? [];
         }
         catch (Exception ex)
         {

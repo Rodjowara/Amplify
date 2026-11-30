@@ -1,0 +1,21 @@
+using Maestro.Core.Models;
+
+namespace Maestro.Desktop.Models;
+
+public class TrackItem
+{
+    public string Title { get; }
+    public string Artist { get; }
+    public string Album { get; }
+    public string Duration { get; }
+    public string ArtUrl { get; }
+
+    public TrackItem(Track track)
+    {
+        Title = track.Title;
+        Artist = track.Artist;
+        Album = track.Album;
+        Duration = $"{(int)track.Duration.TotalMinutes}:{track.Duration.Seconds:00}";
+        ArtUrl = track.ArtUrl;
+    }
+}

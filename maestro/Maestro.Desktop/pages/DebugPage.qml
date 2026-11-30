@@ -5,6 +5,8 @@ import Amplify
 
 Item {
     required property var spotify
+    required property var dummy
+    required property var playback
 
     readonly property int searchDebounceMs: 300
 
@@ -18,6 +20,31 @@ Item {
         anchors.fill: parent
         anchors.margins: Theme.spacing.normal
         spacing: Theme.spacing.normal
+
+        RowLayout {
+            spacing: Theme.spacing.normal
+            Layout.fillWidth: true
+
+            AmplifyButton {
+                text: qsTr("Send gRPC message")
+                horizontalPadding: Theme.spacing.large
+                onClicked: dummy.ping()
+            }
+
+            Label {
+                text: dummy.pingResponse !== "" ? dummy.pingResponse : qsTr("No response yet")
+                color: dummy.pingResponse !== "" ? Theme.colors.text : Theme.colors.textSubtle
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+        }
+
+        TextField {
+            placeholderText: qsTr("Path to a local audio file")
+            Layout.fillWidth: true
+            onTextChanged: playback.trackPath = text
+            onAccepted: if (text.trim() !== "") playback.play(text)
+        }
 
         AmplifyButton {
             text: qsTr("Connect Spotify")
