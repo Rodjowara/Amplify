@@ -36,6 +36,23 @@ Needs **ffmpeg** on the PATH (`brew install ffmpeg` / `winget install ffmpeg` / 
 
 Expect ~1 s delay (snapclient buffer).
 
+## Translation
+
+Create or update the `.ts` file:
+```
+lupdate <files> -target-language <id> -ts <lang>.ts
+```
+
+Translate in Qt Linguist:
+```
+linguist <lang>.ts
+```
+
+Compile to `.qm`:
+```
+lrelease <lang>.ts
+```
+
 ---
 
 # Audio Streaming with Snapcast
