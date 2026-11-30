@@ -7,3 +7,8 @@ members = [
     "crates/amp-audio",
     "crates/amp-core",
 ]
+
+[patch.crates-io]
+snapcast-client = { git = "https://github.com/matej-jurisic/snapcast-rs", rev = "cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38" }
+snapcast-proto = { git = "https://github.com/matej-jurisic/snapcast-rs", rev = "cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38" }
+snapcast-server = { git = "https://github.com/matej-jurisic/snapcast-rs", rev = "cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38" }
