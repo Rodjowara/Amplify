@@ -30,7 +30,7 @@ In Raspberry Pi Imager:
 1. Choose **Raspberry Pi OS Lite (64-bit)** and select the SD card. It lives under "Other Raspberry Pi OS".
 2. When asked about OS customization, choose **Edit Settings** and set:
    - Hostname (for example `raspberrypi`)
-   - Username `ivan` and a **freshly typed** password. If the field already shows a long string, it is a saved hash: delete it and type the password again.
+   - Username ov choice and a **freshly typed** password. If the field already shows a long string, it is a saved hash: delete it and type the password again.
    - **Enable SSH** with **Use password authentication**
    - Wi-Fi SSID, password and country (optional; Pi 3 Wi-Fi is 2.4 GHz-friendly)
 3. Write the card. Writing overwrites the whole card, so formatting it first is unnecessary.
@@ -44,7 +44,7 @@ With the SD card inserted into the laptop, run these commands:
 For Linux:
 ```bash
 echo 'yourpassword' | openssl passwd -6 -stdin
-echo 'ivan:<paste-hash-here>' > /media/$USER/bootfs/userconf.txt
+echo '[username]:<paste-hash-here>' > /media/$USER/bootfs/userconf.txt
 touch /media/$USER/bootfs/ssh
 ```
 
@@ -52,13 +52,13 @@ For MacOS:
 ```bash
 brew install openssl
 echo 'yourpassword' | $(brew --prefix openssl)/bin/openssl passwd -6 -stdin
-echo 'ivan:<paste-hash-here>' > /Volumes/bootfs/userconf.txt
+echo '[username]:<paste-hash-here>' > /Volumes/bootfs/userconf.txt
 touch /Volumes/bootfs/ssh
 ```
 For Windows:
 ```bash
 'yourpassword' | & "C:\Program Files\Git\usr\bin\openssl.exe" passwd -6 -stdin
-Set-Content -Path D:\userconf.txt -Value 'ivan:<paste-hash-here>' -Encoding ascii
+Set-Content -Path D:\userconf.txt -Value '[username]:<paste-hash-here>' -Encoding ascii
 New-Item D:\ssh -ItemType File
 ```
 Replace the "D:" with the drive name Windows shows for it. Alternatively, you can run the Linux commands through WSL.
@@ -143,7 +143,7 @@ scp ~/qt-pi/target-amp/release/amp-app [your username]@raspberrypi.local:~/
 
 And run it:
 ```bash
-ssh ivan@raspberrypi.local
+ssh [username]@raspberrypi.local
 chmod +x ~/amp-app
 LD_LIBRARY_PATH=/opt/qt6/lib QT_QPA_PLATFORM=offscreen ~/amp-app 2>&1 | tee ~/amp.log
 ```
