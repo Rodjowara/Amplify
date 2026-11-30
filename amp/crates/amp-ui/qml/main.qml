@@ -19,7 +19,7 @@ Window {
     title: qsTr("Amp")
     color: Theme.colors.background
 
-    Component { id: nowPlayingPage; NowPlayingPage {} }
+    Component { id: nowPlayingPage; NowPlayingPage { backend: window.backend } }
     Component { id: channelPage; ChannelPage {} }
     Component { id: levelsPage; LevelsPage { backend: window.backend } }
     Component { id: equalizerPage; EqualizerPage {} }

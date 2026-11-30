@@ -46,6 +46,7 @@ impl AmpBackend {
 #[qobject(NoQmlElement)]
 impl AmpBackend {
     qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
+    qproperty!("maestroConnected", Read = maestro_connected, Notify = state_changed);
 
     fn volume_percent(&self) -> u8 {
         self.state.read().expect("state lock poisoned").volume_percent
@@ -55,6 +56,10 @@ impl AmpBackend {
         if let Err(e) = self.state.write().expect("state lock poisoned").set_volume(volume_percent.into()) {
             eprintln!("failed to set volume: {e}");
         }
+    }
+
+    fn maestro_connected(&self) -> bool {
+        self.state.read().expect("state lock poisoned").maestro_connected
     }
 
     #[qsignal]

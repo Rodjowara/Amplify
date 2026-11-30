@@ -89,21 +89,23 @@ impl AmpService for MaestroService {
 
         let state = self.state.clone();
         let mut state_changes = self.state_changes.clone();
-        state_changes.mark_unchanged();
 
         tokio::spawn(async move {
             loop {
+                state.write().expect("state lock poisoned").set_maestro_connected(true);
+                state_changes.mark_unchanged();
                 let response = MonitorStateResponse {
                     volume: state.read().expect("state lock poisoned").volume_percent.into(),
                 };
                 if sender.send(Ok(response)).await.is_err() {
-                    return;
+                    break;
                 }
                 tokio::select! {
-                    _ = sender.closed() => return,
+                    _ = sender.closed() => break,
                     Ok(()) = state_changes.changed() => {}
                 }
             }
+            state.write().expect("state lock poisoned").set_maestro_connected(false);
         });
 
         Ok(Response::new(ReceiverStream::new(receiver)))

@@ -1,5 +1,6 @@
 use std::net::SocketAddr;
 use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_core::state::SharedState;
@@ -8,12 +9,15 @@ use tonic::transport::Server;
 use crate::maestro_service::MaestroService;
 use crate::proto::amp::amp_service_server::AmpServiceServer;
 
+const KEEPALIVE_INTERVAL: Duration = Duration::from_secs(5);
+
 pub async fn serve(
     addr: SocketAddr,
     state: SharedState,
     slot: PlaybackSource,
 ) -> Result<(), tonic::transport::Error> {
     Server::builder()
+        .http2_keepalive_interval(Some(KEEPALIVE_INTERVAL))
         .add_service(AmpServiceServer::new(MaestroService::new(state, slot)))
         .serve(addr)
         .await
