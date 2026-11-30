@@ -15,9 +15,5 @@ Item {
             font.pixelSize: Theme.fontSize.normal
             anchors.horizontalCenter: parent.horizontalCenter
         }
-
-        AmplifyPlayPauseButton {
-            anchors.horizontalCenter: parent.horizontalCenter
-        }
     }
 }

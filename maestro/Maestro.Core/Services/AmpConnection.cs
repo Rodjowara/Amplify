@@ -91,6 +91,7 @@ public class AmpConnection : IDisposable
                 using var call = _client.MonitorState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
+                    Amp.Volume = response.Volume;
                     Amp.IsOnline = true;
                 }
             }
@@ -101,6 +102,36 @@ public class AmpConnection : IDisposable
 
             try { await Task.Delay(ReconnectDelay, ct); }
             catch (OperationCanceledException) { return; }
+        }
+    }
+
+    private bool _setVolumeGuard;
+    public async Task SetVolumeAsync(uint volume, CancellationToken ct = default)
+    {
+        Amp.Volume = volume;
+        if (_setVolumeGuard) return;
+        _setVolumeGuard = true;
+
+        // TODO: Helper function
+        try
+        {
+            uint sentVolume;
+
+            do
+            {
+                sentVolume = Amp.Volume;
+                await _client.SetVolumeAsync(
+                    new SetVolumeRequest { Volume = sentVolume },
+                    deadline: DateTime.UtcNow + CallTimeout, 
+                    cancellationToken: _cancellation.Token
+                );
+            }
+            while (sentVolume != Amp.Volume);
+        }
+        catch (RpcException) { }
+        finally
+        {
+            _setVolumeGuard = false;
         }
     }
 

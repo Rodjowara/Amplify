@@ -65,8 +65,11 @@ public class SidebarViewModel : BaseViewModel, INotifyPropertyChanged, IDisposab
                 return;
             _selectedAmpIp = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedAmp));
         }
     }
+
+    public AmpViewModel? SelectedAmp => Amps.FirstOrDefault(amp => amp.Ip == SelectedAmpIp);
 
     public void Navigate(string page)
     {

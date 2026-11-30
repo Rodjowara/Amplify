@@ -13,6 +13,7 @@ ItemDelegate {
 
     implicitHeight: Theme.size.compactControlHeight
     implicitWidth: iconOnly ? implicitHeight : 200
+    verticalPadding: 0
     focusPolicy: Qt.NoFocus
 
     icon.width: Theme.size.icon
