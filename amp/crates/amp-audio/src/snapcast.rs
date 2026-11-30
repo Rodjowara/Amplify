@@ -168,7 +168,7 @@ impl SnapcastConnection {
             return;
         }
 
-        if self.callbacks % 200 == 0 {
+        if self.callbacks.is_multiple_of(200) {
             eprintln!(
                 "[Snapcast] stream {stream_rate} Hz/{stream_channels} ch, output {output_sample_rate} Hz/{output_channels} ch, dac_latency_usec={dac_latency_usec}, server_offset_usec={server_offset_usec}"
             );
