@@ -8,7 +8,7 @@ fn main() {
     let amp_qml = manifest_dir.join("qml");
 
     let mut code = embed("SHARED_QML_FILES", &shared_qml, &shared_qml);
-    code.push_str(&embed("AMP_QML_FILES", &amp_qml, &amp_qml.join("Amp")));
+    code.push_str(&embed("AMP_QML_FILES", &amp_qml, &amp_qml));
 
     let out_file = PathBuf::from(env::var("OUT_DIR").unwrap()).join("embedded_qml.rs");
     fs::write(out_file, code).unwrap();

@@ -13,7 +13,7 @@ fn ip_address() -> String {
             socket.local_addr()
         })
         .map(|address| address.ip().to_string())
-        .unwrap_or_else(|_| "No network".into())
+        .unwrap_or_default()
 }
 
 #[qobject(Singleton)]

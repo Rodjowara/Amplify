@@ -14,7 +14,7 @@ Window {
     ]
 
     width: 1480; height: 320; visible: true
-    title: "Amp"
+    title: qsTr("Amp")
     color: Theme.colors.background
 
     Component { id: nowPlayingPage; NowPlayingPage {} }
