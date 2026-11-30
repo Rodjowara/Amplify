@@ -60,15 +60,9 @@ Item {
         TextField {
             id: searchField
             placeholderText: qsTr("Search Spotify for songs or artists")
+            enabled: root.search.isSpotifyConnected
             Layout.fillWidth: true
             onTextChanged: searchDebounce.restart()
-        }
-
-        Label {
-            visible: !root.search.isSpotifyConnected
-            text: qsTr("Showing sample results until Spotify is connected.")
-            color: Theme.colors.textSubtle
-            font.pixelSize: Theme.fontSize.small
         }
 
         Label {

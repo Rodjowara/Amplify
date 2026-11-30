@@ -1,6 +1,6 @@
 using Maestro.Core.Models;
 
-namespace Maestro.Desktop.ViewModels;
+namespace Maestro.Desktop.Models;
 
 public class TrackItem
 {

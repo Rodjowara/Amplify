@@ -1,4 +1,5 @@
-﻿using Maestro.Core.Services;
+﻿using Maestro.Core.Interfaces;
+using Maestro.Core.Services;
 using Qt.Quick;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -14,10 +15,12 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
     private const int SearchResultLimit = 10;
 
     private SpotifyConnection _connection;
+    private ITrackSearch _trackSearch;
 
     public SpotifyViewModel()
     {
         _connection = GetRequiredService<SpotifyConnection>();
+        _trackSearch = GetRequiredService<ITrackSearch>();
     }
 
     private string _result = "";
@@ -41,7 +44,7 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
     {
         try
         {
-            var tracks = await _connection.SearchTracksAsync(query, SearchResultLimit);
+            var tracks = await _trackSearch.SearchTracksAsync(query, SearchResultLimit);
             Result = JsonSerializer.Serialize(tracks);
         }
         catch (Exception ex)

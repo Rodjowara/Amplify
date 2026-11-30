@@ -19,7 +19,8 @@ services.AddSingleton<SnapcastStreamOptions>();
 services.AddSingleton<SnapcastBootstrap>();
 
 services.AddSingleton<SpotifyConnection>();
-services.AddSingleton<DummyTrackSearch>();
+services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
+//services.AddSingleton<ITrackSearch, DummyTrackSearch>();
 
 await using var provider = services.BuildServiceProvider();
 MaestroServices.ServiceProvider = provider;

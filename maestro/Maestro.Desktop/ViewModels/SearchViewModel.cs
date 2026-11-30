@@ -1,6 +1,7 @@
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Services;
+using Maestro.Desktop.Models;
 using Qt.Quick;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -13,10 +14,10 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private const int SearchResultLimit = 20;
+    private const int SearchResultLimit = 10;
 
     private readonly SpotifyConnection _spotify;
-    private readonly DummyTrackSearch _dummySearch;
+    private readonly ITrackSearch _trackSearch;
     private readonly ErrorReporter _errors;
     private int _latestSearchId;
     private string _query = "";
@@ -24,7 +25,7 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
     public SearchViewModel()
     {
         _spotify = GetRequiredService<SpotifyConnection>();
-        _dummySearch = GetRequiredService<DummyTrackSearch>();
+        _trackSearch = GetRequiredService<ITrackSearch>();
         _errors = GetRequiredService<ErrorReporter>();
     }
 
@@ -93,11 +94,10 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
             return;
         }
 
-        ITrackSearch source = _spotify.IsConnected ? _spotify : _dummySearch;
         IsSearching = true;
         try
         {
-            var tracks = await source.SearchTracksAsync(_query, SearchResultLimit);
+            var tracks = await _trackSearch.SearchTracksAsync(_query, SearchResultLimit);
             if (searchId != _latestSearchId)
                 return;
 
