@@ -39,7 +39,7 @@ Item {
                 spacing: Theme.spacing.small
 
                 Label {
-                    text: qsTr("Tuning") + " —"
+                    text: qsTr("Tuning") + " -"
                     color: Theme.colors.textMuted
                     font.pixelSize: Theme.fontSize.large
                 }
