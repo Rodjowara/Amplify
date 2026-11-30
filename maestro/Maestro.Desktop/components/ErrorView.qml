@@ -9,7 +9,6 @@ Item {
     required property var errors
     property real bannerBottomMargin: 0
 
-    readonly property int pageContentMaxWidth: 420
     readonly property string message: ErrorMessages.text(errors.code, name => errors.argument(name))
 
     Rectangle {
@@ -61,7 +60,7 @@ Item {
 
         ColumnLayout {
             anchors.centerIn: parent
-            width: Math.min(parent.width - 2 * Theme.spacing.large, root.pageContentMaxWidth)
+            width: Math.min(parent.width - 2 * Theme.spacing.large, Theme.size.pageContentMaxWidth)
             spacing: Theme.spacing.large
 
             Label {

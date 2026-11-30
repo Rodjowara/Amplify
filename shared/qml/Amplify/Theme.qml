@@ -48,6 +48,7 @@ QtObject {
         readonly property int sliderTrack: 4
         readonly property int sliderHandle: 14
         readonly property int checkIndicator: 20
+        readonly property int pageContentMaxWidth: 420
     }
 
     // How much darker a control gets while pressed.

@@ -1,4 +1,5 @@
 ﻿using Maestro.Core.Interfaces;
+using Maestro.Core.Errors;
 using Maestro.Core.Services;
 using Qt.Quick;
 using System.ComponentModel;
@@ -16,11 +17,19 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
 
     private SpotifyConnection _connection;
     private ITrackSearch _trackSearch;
+    private ErrorReporter _errors;
 
     public SpotifyViewModel()
     {
         _connection = GetRequiredService<SpotifyConnection>();
         _trackSearch = GetRequiredService<ITrackSearch>();
+        _errors = GetRequiredService<ErrorReporter>();
+        _connection.Changed += () =>
+        {
+            OnPropertyChanged(nameof(IsConnected));
+            OnPropertyChanged(nameof(IsConnecting));
+            OnPropertyChanged(nameof(DisplayName));
+        };
     }
 
     private string _result = "";
@@ -36,7 +45,13 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
         }
     }
 
-    public void Connect() => _ = _connection.ConnectAsync();
+    public bool IsConnected => _connection.IsConnected;
+    public bool IsConnecting => _connection.IsConnecting;
+    public string DisplayName => _connection.DisplayName;
+
+    public void Connect() => _errors.Run(() => _connection.ConnectAsync());
+
+    public void Disconnect() => _connection.Disconnect();
 
     public void Search(string query) => _ = SearchAsync(query);
 
