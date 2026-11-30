@@ -31,6 +31,11 @@ public class SpotifyTrackSearch(SpotifyConnection connection) : ITrackSearch
                 })
                 .ToList() ?? [];
         }
+        catch (APIUnauthorizedException ex)
+        {
+            connection.Disconnect();
+            throw new MaestroException(ErrorCode.SPOTIFY_NotConnected, inner: ex);
+        }
         catch (Exception ex)
         {
             throw new MaestroException(ErrorCode.SPOTIFY_Unexpected, new { message = ex.Message }, ex);

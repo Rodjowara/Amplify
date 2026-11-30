@@ -27,24 +27,18 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
         _spotify = GetRequiredService<SpotifyConnection>();
         _trackSearch = GetRequiredService<ITrackSearch>();
         _errors = GetRequiredService<ErrorReporter>();
+        _spotify.Changed += () =>
+        {
+            OnPropertyChanged(nameof(IsSpotifyConnected));
+            OnPropertyChanged(nameof(IsConnecting));
+        };
     }
 
     public ObservableCollection<TrackItem> Results { get; } = new();
 
     public bool IsSpotifyConnected => _spotify.IsConnected;
 
-    private bool _isConnecting;
-    public bool IsConnecting
-    {
-        get => _isConnecting;
-        private set
-        {
-            if (_isConnecting == value)
-                return;
-            _isConnecting = value;
-            OnPropertyChanged();
-        }
-    }
+    public bool IsConnecting => _spotify.IsConnecting;
 
     private bool _isSearching;
     public bool IsSearching
@@ -63,20 +57,14 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
 
     private async Task ConnectSpotifyAsync()
     {
-        IsConnecting = true;
         try
         {
             await _spotify.ConnectAsync();
-            OnPropertyChanged(nameof(IsSpotifyConnected));
             await SearchAsync(_query);
         }
         catch (Exception exception)
         {
             _errors.Report(exception);
-        }
-        finally
-        {
-            IsConnecting = false;
         }
     }
 

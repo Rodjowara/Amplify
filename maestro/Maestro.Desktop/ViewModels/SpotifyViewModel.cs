@@ -24,6 +24,12 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
         _connection = GetRequiredService<SpotifyConnection>();
         _trackSearch = GetRequiredService<ITrackSearch>();
         _errors = GetRequiredService<ErrorReporter>();
+        _connection.Changed += () =>
+        {
+            OnPropertyChanged(nameof(IsConnected));
+            OnPropertyChanged(nameof(IsConnecting));
+            OnPropertyChanged(nameof(DisplayName));
+        };
     }
 
     private string _result = "";
@@ -40,27 +46,12 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
     }
 
     public bool IsConnected => _connection.IsConnected;
+    public bool IsConnecting => _connection.IsConnecting;
     public string DisplayName => _connection.DisplayName;
 
-    public void Connect() => _errors.Run(ConnectAsync);
+    public void Connect() => _errors.Run(() => _connection.ConnectAsync());
 
-    private async Task ConnectAsync()
-    {
-        await _connection.ConnectAsync();
-        RefreshConnection();
-    }
-
-    public void Disconnect()
-    {
-        _connection.Disconnect();
-        RefreshConnection();
-    }
-
-    private void RefreshConnection()
-    {
-        OnPropertyChanged(nameof(IsConnected));
-        OnPropertyChanged(nameof(DisplayName));
-    }
+    public void Disconnect() => _connection.Disconnect();
 
     public void Search(string query) => _ = SearchAsync(query);
 
@@ -75,7 +66,6 @@ public class SpotifyViewModel : BaseViewModel, INotifyPropertyChanged
         {
             Result = ex.Message;
         }
-        RefreshConnection();
     }
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)

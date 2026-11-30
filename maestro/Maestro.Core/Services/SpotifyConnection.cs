@@ -18,13 +18,18 @@ public class SpotifyConnection
     private SpotifyConnectionOptions _options = new();
     private SpotifyClient? _client = null;
 
+    public event Action? Changed;
+
     public bool IsConnected => _client is not null;
+    public bool IsConnecting { get; private set; }
     public string DisplayName { get; private set; } = "";
 
     public SpotifyClient Client => _client ?? throw new MaestroException(ErrorCode.SPOTIFY_NotConnected);
 
     public async Task ConnectAsync(CancellationToken ct = default)
     {
+        IsConnecting = true;
+        Changed?.Invoke();
         try
         {
             var (verified, challenge) = PKCEUtil.GenerateCodes();
@@ -43,12 +48,18 @@ public class SpotifyConnection
         {
             throw new MaestroException(ErrorCode.SPOTIFY_Unexpected, new { message = ex.Message }, ex);
         }
+        finally
+        {
+            IsConnecting = false;
+            Changed?.Invoke();
+        }
     }
 
     public void Disconnect()
     {
         _client = null;
         DisplayName = "";
+        Changed?.Invoke();
     }
 
     private async Task<string> GetSpotifyCodeAsync(string challenge, CancellationToken ct = default)

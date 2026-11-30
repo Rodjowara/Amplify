@@ -10,7 +10,7 @@ Item {
 
     ColumnLayout {
         anchors.centerIn: parent
-        width: Math.min(parent.width - 2 * Theme.spacing.large, 420)
+        width: Math.min(parent.width - 2 * Theme.spacing.large, Theme.size.pageContentMaxWidth)
         spacing: Theme.spacing.normal
 
         Label {
@@ -42,7 +42,9 @@ Item {
         }
 
         AmplifyButton {
-            text: root.spotify.isConnected ? qsTr("Log out") : qsTr("Log in with Spotify")
+            text: root.spotify.isConnected ? qsTr("Log out")
+                : root.spotify.isConnecting ? qsTr("Connecting…") : qsTr("Log in with Spotify")
+            enabled: !root.spotify.isConnecting
             Layout.fillWidth: true
             onClicked: root.spotify.isConnected ? root.spotify.disconnect() : root.spotify.connect()
         }
