@@ -14,9 +14,9 @@ alias maestro-run='LD_LIBRARY_PATH=$QtDir/lib dotnet run --project Maestro.Deskt
 Then run `maestro-run` from `maestro/`. Qt Bridge for C# comes from NuGet, so there's nothing to install for it.
 
 ## macOS setup (Apple Silicon)
- 
+
 Needs .NET 9+ SDK, CMake and **Qt 6.12+**.
- 
+
 ```
 brew install aqtinstall         # or: pip install aqtinstall
 aqt install-qt mac desktop 6.12.0 clang_64 -O ~/Qt
@@ -24,7 +24,7 @@ aqt install-qt mac desktop 6.12.0 clang_64 -O ~/Qt
 export QtDir=~/Qt/6.12.0/macos
 alias maestro-run='DYLD_FRAMEWORK_PATH=$QtDir/lib dotnet run --project Maestro.Desktop'
 ```
- 
+
 Then run `maestro-run` from `maestro/`.
 
 ## Local file playback
@@ -39,31 +39,34 @@ Expect ~1 s delay (snapclient buffer).
 ## Translation
 
 Create or update the `.ts` file:
+
 ```
 lupdate <files> -target-language <id> -ts <lang>.ts
 ```
 
 Translate in Qt Linguist:
+
 ```
 linguist <lang>.ts
 ```
 
 Compile to `.qm`:
+
 ```
 lrelease <lang>.ts
 ```
 
+.qm files need to be put inside Application/i18n/ folder
+
 ---
 
 # Audio Streaming with Snapcast
-
 
 ## TL;DR
 
 - Official **snapserver (C++) does not run on Windows**. Only the client has a Windows build.
 - **Alternative:** use **`snapserver-rs`** (Rust reimplementation, native Windows build). Same project as the `snapcast-client` from AMP (random dude's side project)
 - **Fallback:** official snapserver in **WSL2** with mirrored networking (that would suck tho)
-
 
 ## 1. Audio flow
 
@@ -93,7 +96,6 @@ flowchart LR
 
 **Glue step:** after snapserver starts, Maestro calls `GET /me/player/devices`, finds the librespot device, and calls `PUT /me/player` with its `device_id` to transfer playback.
 
-
 ## 2. How synchronization works
 
 1. Server reads `chunk_ms` of audio, encodes it (FLAC default, ~26 ms codec latency), and stamps it with server time
@@ -104,27 +106,27 @@ flowchart LR
 
 **Ports (open on the laptop firewall):**
 
-| Port | Protocol | Purpose |
-|---|---|---|
-| 1704 | TCP | Audio + time sync |
-| 1705 | TCP | JSON-RPC control |
-| 1780 | HTTP/WS | JSON-RPC + Snapweb UI |
-
+| Port | Protocol | Purpose               |
+| ---- | -------- | --------------------- |
+| 1704 | TCP      | Audio + time sync     |
+| 1705 | TCP      | JSON-RPC control      |
+| 1780 | HTTP/WS  | JSON-RPC + Snapweb UI |
 
 ## 3. Platform compatibility
 
-| Component                         | Windows                                   | macOS                   | Linux / Pi         |
-| --------------------------------- | ----------------------------------------- | ----------------------- | ------------------ |
-| snapserver (C++, official, v0.35) | ❌ not supported                           | ✅                       | ✅ packages         |
-| snapclient (C++, official)        | ✅ zip, needs `vc_redist`                  | ✅                       | ✅                  |
-| snapserver-rs / snapclient-rs     | ✅ x86_64 binary                           | ✅ Intel + Apple Silicon | ✅ x86_64 + aarch64 |
-| `snapcast-client` crate (Amp)     | ✅                                         | ✅                       | ✅                  |
+| Component                         | Windows                                   | macOS                    | Linux / Pi          |
+| --------------------------------- | ----------------------------------------- | ------------------------ | ------------------- |
+| snapserver (C++, official, v0.35) | ❌ not supported                          | ✅                       | ✅ packages         |
+| snapclient (C++, official)        | ✅ zip, needs `vc_redist`                 | ✅                       | ✅                  |
+| snapserver-rs / snapclient-rs     | ✅ x86_64 binary                          | ✅ Intel + Apple Silicon | ✅ x86_64 + aarch64 |
+| `snapcast-client` crate (Amp)     | ✅                                        | ✅                       | ✅                  |
 | librespot                         | ⚠ build with `cargo` (no official binary) | ✅                       | ✅                  |
-**Install with snapserver via Homebrew:** 
+
+**Install with snapserver via Homebrew:**
+
 ```
 brew install snapcast
 ```
-
 
 ## Links
 
