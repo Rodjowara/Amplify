@@ -33,7 +33,17 @@ async fn monitor_state_sends_current_volume_and_then_changes() {
 
     let mut stream = client.monitor_state(MonitorStateRequest {}).await.unwrap().into_inner();
     assert_eq!(next_volume(&mut stream).await, initial_volume);
+    assert!(state.read().unwrap().maestro_connected);
 
     state.write().unwrap().set_volume(MAX_VOLUME_PERCENT.into()).unwrap();
     assert_eq!(next_volume(&mut stream).await, u32::from(MAX_VOLUME_PERCENT));
+
+    drop(stream);
+    tokio::time::timeout(UPDATE_TIMEOUT, async {
+        while state.read().unwrap().maestro_connected {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("still connected");
 }
