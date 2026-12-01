@@ -5,6 +5,7 @@ using Maestro.Core.Services;
 using Maestro.Desktop;
 using Maestro.Desktop.ViewModels;
 using Maestro.Core.Services.Playback;
+using Maestro.Core.Services.Snapcast;
 using Microsoft.Extensions.DependencyInjection;
 using Qt.Quick;
 
@@ -17,6 +18,7 @@ services.AddSingleton<LocalFileSource>();
 
 services.AddSingleton<SnapcastStreamOptions>();
 services.AddSingleton<SnapcastBootstrap>();
+services.AddSingleton<SnapcastServer>();
 
 services.AddSingleton<SpotifyConnection>();
 services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
@@ -34,7 +36,8 @@ TaskScheduler.UnobservedTaskException += (_, args) =>
 
 // QML
 Qml.LoadFromRootModule("Main");
-_ = StartSnapserverAsync();
+//_ = StartSnapserverAsync();
+provider.GetRequiredService<SnapcastServer>().Start();
 Qml.WaitForExit();
 
 async Task StartSnapserverAsync()

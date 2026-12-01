@@ -18,8 +18,8 @@ internal class SnapcastHeader
         var type = (MessageType)reader.ReadUInt16();
         var id = reader.ReadUInt16();
         var refersTo = reader.ReadUInt16();
-        var sentUs = reader.ReadInt32() * 1_000_000 + reader.ReadInt32();
-        var receivedUs = reader.ReadInt32() * 1_000_000 + reader.ReadInt32();
+        var sentUs = reader.ReadInt32() * 1_000_000L + reader.ReadInt32();
+        var receivedUs = reader.ReadInt32() * 1_000_000L + reader.ReadInt32();
         var size = reader.ReadUInt32();
 
         return new SnapcastHeader
