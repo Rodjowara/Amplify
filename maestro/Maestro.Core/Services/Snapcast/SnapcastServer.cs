@@ -1,5 +1,4 @@
-﻿using Google.Protobuf;
-using Maestro.Core.Services.Snapcast.Messages;
+﻿using Maestro.Core.Services.Snapcast.Messages;
 using System.Net;
 using System.Net.Sockets;
 
@@ -14,8 +13,6 @@ public class SnapcastServer : IDisposable
     private const int Channels = 2;
     private const int ChunkMilliseconds = 20;
     private const int FramesPerChunk = SampleRate * ChunkMilliseconds / 1000;
-    private const double ToneFrequency = 440;
-    private const short ToneAmplitude = short.MaxValue / 4;
     private const long MicrosecondsPerSecond = 1_000_000;
     private const long MaxLagMicroseconds = 500_000;
     private const int BytesPerFrame = Channels * sizeof(short);

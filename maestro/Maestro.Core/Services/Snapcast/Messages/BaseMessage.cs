@@ -42,19 +42,18 @@ internal abstract class BaseMessage
         return buffer.ToArray();
     }
 
-    // TODO: idk what this does
     protected static void WriteTimeval(BinaryWriter writer, long value)
     {
-        long sec = Math.DivRem(value, MicrosecondsPerSecond, out long usec);
+        long seconds = Math.DivRem(value, MicrosecondsPerSecond, out long microseconds);
 
-        if (usec < 0)
+        if (microseconds < 0)
         {
-            sec--;
-            usec += MicrosecondsPerSecond;
+            seconds--;
+            microseconds += MicrosecondsPerSecond;
         }
 
-        writer.Write((int)sec);
-        writer.Write((int)usec);
+        writer.Write((int)seconds);
+        writer.Write((int)microseconds);
     }
 
     protected static void WriteLengthPrefixed(BinaryWriter writer, ReadOnlySpan<byte> bytes)

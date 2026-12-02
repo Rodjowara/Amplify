@@ -21,7 +21,11 @@ internal class SnapcastSession : IDisposable
 
     public void Send(BaseMessage message)
     {
-        _queue.Writer.TryWrite(message);
+        if (!_queue.Writer.TryWrite(message))
+        {
+            _queue.Writer.TryComplete();
+            _client.Client.Close();
+        }
     }
 
     internal async Task StartAsync(CancellationToken ct)
