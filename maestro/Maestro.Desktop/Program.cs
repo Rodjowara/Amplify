@@ -17,7 +17,6 @@ services.AddSingleton<IAmpManager, AmpManager>();
 services.AddSingleton<LocalFileSource>();
 
 services.AddSingleton<SnapcastStreamOptions>();
-services.AddSingleton<SnapcastBootstrap>();
 services.AddSingleton<SnapcastServer>();
 
 services.AddSingleton<SpotifyConnection>();
@@ -36,18 +35,5 @@ TaskScheduler.UnobservedTaskException += (_, args) =>
 
 // QML
 Qml.LoadFromRootModule("Main");
-//_ = StartSnapserverAsync();
 provider.GetRequiredService<SnapcastServer>().Start();
 Qml.WaitForExit();
-
-async Task StartSnapserverAsync()
-{
-    try
-    {
-        await provider.GetRequiredService<SnapcastBootstrap>().ExecuteAsync();
-    }
-    catch (Exception exception)
-    {
-        errors.ShowErrorPage(exception);
-    }
-}
