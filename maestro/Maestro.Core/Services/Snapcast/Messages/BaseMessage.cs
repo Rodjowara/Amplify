@@ -4,13 +4,10 @@ namespace Maestro.Core.Services.Snapcast.Messages;
 
 internal abstract class BaseMessage
 {
-    public const int HeaderSize = 26;
-
     public abstract MessageType Type { get; }
 
     public ushort Id { get; set; }
     public ushort RefersTo { get; set; }
-    public long SentMicroseconds { get; set; }
     public long ReceivedMicroseconds { get; set; }
 
     private const long MicrosecondsPerSecond = 1_000_000;
@@ -18,14 +15,14 @@ internal abstract class BaseMessage
     protected abstract uint PayloadSize { get; }
     protected abstract void WritePayload(BinaryWriter writer);
 
-    public void Serialize(Stream stream)
+    public void Serialize(Stream stream, long sentMicroseconds)
     {
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         writer.Write((ushort)Type);
         writer.Write(Id);
         writer.Write(RefersTo);
 
-        WriteTimeval(writer, SentMicroseconds);
+        WriteTimeval(writer, sentMicroseconds);
         WriteTimeval(writer, ReceivedMicroseconds);
 
         writer.Write(PayloadSize);
@@ -33,11 +30,11 @@ internal abstract class BaseMessage
         WritePayload(writer);
     }
 
-    public byte[] ToBytes()
+    public byte[] ToBytes(long sentMicroseconds = 0)
     {
-        using var buffer = new MemoryStream(HeaderSize + (int)PayloadSize);
-        
-        Serialize(buffer);
+        using var buffer = new MemoryStream(SnapcastHeader.Length + (int)PayloadSize);
+
+        Serialize(buffer, sentMicroseconds);
 
         return buffer.ToArray();
     }

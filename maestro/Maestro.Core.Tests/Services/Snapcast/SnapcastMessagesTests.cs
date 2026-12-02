@@ -27,11 +27,10 @@ public class SnapcastMessagesTests
         {
             Id = 7,
             RefersTo = 3,
-            SentMicroseconds = 1795730000123456,
             ReceivedMicroseconds = 42000001
         };
 
-        using var reader = new BinaryReader(new MemoryStream(message.ToBytes()));
+        using var reader = new BinaryReader(new MemoryStream(message.ToBytes(1795730000123456)));
         var header = SnapcastHeader.Read(reader);
 
         Assert.Equal(MessageType.Time, header.Type);

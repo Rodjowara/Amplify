@@ -145,7 +145,6 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
         }
     }
 
-    /// <summary>Sends ffmpeg's PCM output to the snapcast server until the file ends or playback is cancelled.</summary>
     private async Task PumpAsync(Process ffmpeg, CancellationToken ct)
     {
         using (ffmpeg)
@@ -160,7 +159,6 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
             }
             catch (IOException ex)
             {
-                // ffmpeg's output pipe broke
                 errors.Report(new MaestroException(ErrorCode.StreamInterrupted, new { message = ex.Message }, ex));
             }
             finally

@@ -45,8 +45,8 @@ public class SnapcastServerTests
         using var client = await ConnectAsync(server, ct);
         var network = client.GetStream();
 
-        var request = new TimeMessage { Id = RequestId, SentMicroseconds = ClientSentMicroseconds };
-        await network.WriteAsync(request.ToBytes(), ct);
+        var request = new TimeMessage { Id = RequestId };
+        await network.WriteAsync(request.ToBytes(ClientSentMicroseconds), ct);
 
         var (reply, payload) = await ReadMessageAsync(network, ct);
         var latency = BitConverter.ToInt32(payload, 0) * MicrosecondsPerSecond + BitConverter.ToInt32(payload, 4);
