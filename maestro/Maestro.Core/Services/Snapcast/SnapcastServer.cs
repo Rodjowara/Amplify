@@ -45,6 +45,8 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
 
     public Task StopAsync(CancellationToken ct)
     {
+        if (_cancellation.IsCancellationRequested) return Task.CompletedTask;
+
         _cancellation.Cancel();
         _listener.Stop();
 
