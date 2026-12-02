@@ -7,10 +7,12 @@ using Maestro.Desktop.ViewModels;
 using Maestro.Core.Services.Playback;
 using Maestro.Core.Services.Snapcast;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Qt.Quick;
 
 // SERVICES
 var services = new ServiceCollection();
+services.AddLogging(builder => builder.AddDebug());
 services.AddSingleton<ErrorReporter>();
 services.AddSingleton<IAmpManager, AmpManager>();
 

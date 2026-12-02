@@ -2,6 +2,7 @@ using Maestro.Core.Errors;
 using Maestro.Core.Models;
 using Maestro.Core.Services.Playback;
 using Maestro.Core.Services.Snapcast;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Maestro.Core.Tests.Services.Playback;
 
@@ -40,5 +41,5 @@ public class LocalFileSourceTests : IDisposable
     }
 
     private static LocalFileSource CreateSource() =>
-        new(new SnapcastStreamOptions(), new SnapcastServer(), new ErrorReporter());
+        new(new SnapcastStreamOptions(), new SnapcastServer(NullLogger<SnapcastServer>.Instance), new ErrorReporter());
 }

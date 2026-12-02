@@ -1,11 +1,12 @@
 ﻿using Maestro.Core.Services.Snapcast.Messages;
+using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Sockets;
 
 namespace Maestro.Core.Services.Snapcast;
 
 // REF: https://github.com/snapcast/snapcast/tree/develop/server
-public class SnapcastServer : IDisposable
+public class SnapcastServer(ILogger<SnapcastServer> logger) : IDisposable
 {
     private const int Port = 1705;
 
@@ -46,7 +47,7 @@ public class SnapcastServer : IDisposable
             catch (OperationCanceledException) { return; }
             catch (SocketException ex)
             {
-                // TODO: log
+                logger.LogWarning(ex, "Failed to accept snapcast client");
             }
         }
     }
