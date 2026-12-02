@@ -1,5 +1,6 @@
 ﻿using Maestro.Core.Errors;
 using Maestro.Core.Services.Snapcast.Messages;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Sockets;
@@ -7,7 +8,7 @@ using System.Net.Sockets;
 namespace Maestro.Core.Services.Snapcast;
 
 // REF: https://github.com/snapcast/snapcast/tree/develop/server
-public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> logger) : IDisposable
+public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogger<SnapcastServer> logger) : IHostedService, IDisposable
 {
     private const int ChunkMilliseconds = 20;
     private const int MillisecondsPerSecond = 1000;
@@ -26,18 +27,27 @@ public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> log
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
-    public void Start()
+    public Task StartAsync(CancellationToken ct)
     {
         try
         {
             _listener.Start();
+            _ = StartAcceptAsync(_cancellation.Token);
         }
         catch (SocketException ex)
         {
-            throw new MaestroException(ErrorCode.SNAPCAST_PortInUse, new { port = options.Port }, ex);
+            errors.ShowErrorPage(new MaestroException(ErrorCode.SNAPCAST_PortInUse, new { port = options.Port }, ex));
         }
 
-        _ = StartAcceptAsync(_cancellation.Token);
+        return Task.CompletedTask;
+    }
+
+    public Task StopAsync(CancellationToken ct)
+    {
+        _cancellation.Cancel();
+        _listener.Stop();
+
+        return Task.CompletedTask;
     }
 
     private async Task StartAcceptAsync(CancellationToken ct)
@@ -123,8 +133,7 @@ public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> log
 
     public void Dispose()
     {
-        _cancellation.Cancel();
-        _listener.Stop();
+        StopAsync(CancellationToken.None);
 
         lock (_lock)
         {

@@ -1,4 +1,4 @@
-﻿using Maestro.Core.Models;
+using Maestro.Core.Models;
 using Maestro.Core.Services.Snapcast;
 using Maestro.Core.Services.Snapcast.Messages;
 using Moq.AutoMock;
@@ -23,7 +23,7 @@ public class SnapcastServerTests
     public async Task Hello_RepliesWithServerSettingsAndCodecHeader()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = CreateServer();
+        using var server = await CreateServerAsync(ct);
         using var client = await ConnectAsync(server, ct);
         var network = client.GetStream();
 
@@ -41,7 +41,7 @@ public class SnapcastServerTests
     public async Task TimeRequest_RepliesWithLatency()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = CreateServer();
+        using var server = await CreateServerAsync(ct);
         using var client = await ConnectAsync(server, ct);
         var network = client.GetStream();
 
@@ -60,7 +60,7 @@ public class SnapcastServerTests
     public async Task SendAsync_OnlyReadyClients_ReceiveChunk()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = CreateServer();
+        using var server = await CreateServerAsync(ct);
         using var ready = await ConnectAsync(server, ct);
         using var notReady = await ConnectAsync(server, ct);
         var readyNetwork = ready.GetStream();
@@ -82,13 +82,13 @@ public class SnapcastServerTests
         Assert.Equal(0, notReady.Available);
     }
 
-    private static SnapcastServer CreateServer()
+    private static async Task<SnapcastServer> CreateServerAsync(CancellationToken ct)
     {
         var mocker = new AutoMocker();
         mocker.Use(new SnapcastOptions { Port = 0 });
 
         var server = mocker.CreateInstance<SnapcastServer>();
-        server.Start();
+        await server.StartAsync(ct);
 
         return server;
     }

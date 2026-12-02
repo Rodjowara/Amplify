@@ -1,18 +1,16 @@
-using Maestro.Core.Models;
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Services;
-using Maestro.Desktop;
-using Maestro.Desktop.ViewModels;
 using Maestro.Core.Services.Playback;
 using Maestro.Core.Services.Snapcast;
+using Maestro.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Hosting;
 using Qt.Quick;
 
 // SERVICES
-var services = new ServiceCollection();
-services.AddLogging(builder => builder.AddDebug());
+var builder = Host.CreateApplicationBuilder(args);
+var services = builder.Services;
 services.AddSingleton<ErrorReporter>();
 services.AddSingleton<IAmpManager, AmpManager>();
 
@@ -20,15 +18,16 @@ services.AddSingleton<LocalFileSource>();
 
 services.AddSingleton<SnapcastOptions>();
 services.AddSingleton<SnapcastServer>();
+services.AddHostedService(provider => provider.GetRequiredService<SnapcastServer>());
 
 services.AddSingleton<SpotifyConnection>();
 services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
 //services.AddSingleton<ITrackSearch, DummyTrackSearch>();
 
-await using var provider = services.BuildServiceProvider();
-MaestroServices.ServiceProvider = provider;
+using var host = builder.Build();
+MaestroServices.ServiceProvider = host.Services;
 
-var errors = provider.GetRequiredService<ErrorReporter>();
+var errors = host.Services.GetRequiredService<ErrorReporter>();
 TaskScheduler.UnobservedTaskException += (_, args) =>
 {
     errors.ShowErrorPage(args.Exception);
@@ -37,12 +36,6 @@ TaskScheduler.UnobservedTaskException += (_, args) =>
 
 // QML
 Qml.LoadFromRootModule("Main");
-try
-{
-    provider.GetRequiredService<SnapcastServer>().Start();
-}
-catch (MaestroException exception)
-{
-    errors.ShowErrorPage(exception);
-}
+host.Start();
 Qml.WaitForExit();
+await host.StopAsync();
