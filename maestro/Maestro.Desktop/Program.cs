@@ -19,6 +19,7 @@ services.AddSingleton<IAmpManager, AmpManager>();
 services.AddSingleton<LocalFileSource>();
 
 services.AddSingleton<SnapcastStreamOptions>();
+services.AddSingleton<SnapcastOptions>();
 services.AddSingleton<SnapcastServer>();
 
 services.AddSingleton<SpotifyConnection>();

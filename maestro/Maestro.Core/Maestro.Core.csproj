@@ -28,4 +28,7 @@
     </Protobuf>
   </ItemGroup>
 
+  <ItemGroup>
+  	<InternalsVisibleTo Include="Maestro.Core.Tests" />
+  </ItemGroup>
 </Project>

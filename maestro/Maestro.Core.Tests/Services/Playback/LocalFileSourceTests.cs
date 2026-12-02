@@ -41,5 +41,5 @@ public class LocalFileSourceTests : IDisposable
     }
 
     private static LocalFileSource CreateSource() =>
-        new(new SnapcastStreamOptions(), new SnapcastServer(NullLogger<SnapcastServer>.Instance), new ErrorReporter());
+        new(new SnapcastStreamOptions(), new SnapcastServer(new SnapcastOptions(), NullLogger<SnapcastServer>.Instance), new ErrorReporter());
 }

@@ -1,4 +1,5 @@
-﻿using Maestro.Core.Services.Snapcast.Messages;
+﻿using Maestro.Core.Models;
+using Maestro.Core.Services.Snapcast.Messages;
 using Microsoft.Extensions.Logging;
 using System.Net;
 using System.Net.Sockets;
@@ -6,10 +7,8 @@ using System.Net.Sockets;
 namespace Maestro.Core.Services.Snapcast;
 
 // REF: https://github.com/snapcast/snapcast/tree/develop/server
-public class SnapcastServer(ILogger<SnapcastServer> logger) : IDisposable
+public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> logger) : IDisposable
 {
-    private const int Port = 1705;
-
     private const int SampleRate = 48000;
     private const int Channels = 2;
     private const int ChunkMilliseconds = 20;
@@ -20,9 +19,11 @@ public class SnapcastServer(ILogger<SnapcastServer> logger) : IDisposable
     private const int BytesPerChunk = FramesPerChunk * BytesPerFrame;
 
     private readonly object _lock = new();
-    private readonly TcpListener _listener = new(IPAddress.Any, Port);
+    private readonly TcpListener _listener = new(IPAddress.Any, options.Port);
     private readonly List<SnapcastSession> _sessions = new();
     private readonly CancellationTokenSource _cancellation = new();
+
+    public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
 
     public void Start()
     {
