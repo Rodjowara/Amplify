@@ -10,13 +10,14 @@ namespace Maestro.Core.Services.Snapcast;
 // REF: https://github.com/snapcast/snapcast/tree/develop/server
 public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogger<SnapcastServer> logger) : IHostedService, IDisposable
 {
-    private const int ChunkMilliseconds = 20;
     private const int MillisecondsPerSecond = 1000;
+    private const long MicrosecondsPerMillisecond = 1000;
     private const long MicrosecondsPerSecond = 1_000_000;
-    private const long MaxLagMicroseconds = 500_000;
     private const int BitsPerByte = 8;
+    private const int BufferToMaxLagRatio = 2;
 
-    private int FramesPerChunk => options.SampleRate * ChunkMilliseconds / MillisecondsPerSecond;
+    private int FramesPerChunk => options.SampleRate * options.ChunkMilliseconds / MillisecondsPerSecond;
+    private long MaxLagMicroseconds => options.BufferMilliseconds * MicrosecondsPerMillisecond / BufferToMaxLagRatio;
     private int BytesPerFrame => options.Channels * options.BitDepth / BitsPerByte;
     private int BytesPerChunk => FramesPerChunk * BytesPerFrame;
 
@@ -101,15 +102,32 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
             var size = await stream.ReadAtLeastAsync(data, BytesPerChunk, false, ct);
             if (size == 0) return;
 
-            var now = SnapcastClock.MicrosecondsNow();
             var timestamp = start + frame * MicrosecondsPerSecond / options.SampleRate;
+            frame += size / BytesPerFrame;
 
-            if (now - timestamp > MaxLagMicroseconds)
+            var next = start + frame * MicrosecondsPerSecond / options.SampleRate;
+            var now = SnapcastClock.MicrosecondsNow();
+
+            if (next > now)
+            {
+                await Task.Delay(TimeSpan.FromMicroseconds(next - now), ct);
+            }
+            else if (now - next > MaxLagMicroseconds)
             {
                 start = now;
                 frame = 0;
-                timestamp = start;
             }
+
+            // OLD
+            //var now = SnapcastClock.MicrosecondsNow();
+            //var timestamp = start + frame * MicrosecondsPerSecond / options.SampleRate;
+
+            //if (now - timestamp > MaxLagMicroseconds)
+            //{
+            //    start = now;
+            //    frame = 0;
+            //    timestamp = start;
+            //}
 
             var message = new WireChunkMessage
             {
@@ -126,7 +144,6 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
                 }
             }
 
-            frame += size / BytesPerFrame;
         }
     }
 

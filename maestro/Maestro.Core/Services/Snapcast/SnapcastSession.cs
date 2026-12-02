@@ -83,7 +83,8 @@ internal class SnapcastSession : IDisposable
                 case MessageType.Hello when !_isReady:
                     Send(new ServerSettingsMessage()
                     {
-                        RefersTo = header.Id
+                        RefersTo = header.Id,
+                        BufferMs = _options.BufferMilliseconds
                     });
 
                     Send(new CodecHeaderMessage()
