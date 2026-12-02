@@ -10,6 +10,7 @@ internal class SnapcastSession : IDisposable
     public Channel<BaseMessage> _queue;
 
     private const int MaxQueuedMessages = 50;
+    private const int MaxPayloadSize = 1_000_000;
 
     public bool IsReady { get; private set; }
 
@@ -56,6 +57,10 @@ internal class SnapcastSession : IDisposable
 
             using var reader = new BinaryReader(new MemoryStream(data));
             var header = SnapcastHeader.Read(reader);
+
+            if (header.Size > MaxPayloadSize)
+                throw new InvalidDataException($"Payload too large: {header.Size}");
+
             var payload = new byte[header.Size];
 
             await network.ReadExactlyAsync(payload, ct);
