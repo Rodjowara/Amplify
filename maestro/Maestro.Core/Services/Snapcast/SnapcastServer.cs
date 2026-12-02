@@ -1,4 +1,6 @@
-﻿using System.Net;
+﻿using Google.Protobuf;
+using Maestro.Core.Services.Snapcast.Messages;
+using System.Net;
 using System.Net.Sockets;
 
 namespace Maestro.Core.Services.Snapcast;
@@ -7,6 +9,16 @@ namespace Maestro.Core.Services.Snapcast;
 public class SnapcastServer : IDisposable
 {
     private const int Port = 1705;
+
+    private const int SampleRate = 48000;
+    private const int Channels = 2;
+    private const int ChunkMilliseconds = 20;
+    private const int FramesPerChunk = SampleRate * ChunkMilliseconds / 1000;
+    private const double ToneFrequency = 440;
+    private const short ToneAmplitude = short.MaxValue / 4;
+    private const long MicrosecondsPerSecond = 1_000_000;
+    private const int BytesPerFrame = Channels * sizeof(short);
+    private const int BytesPerChunk = FramesPerChunk * BytesPerFrame;
 
     private readonly object _lock = new();
     private readonly TcpListener _listener = new(IPAddress.Any, Port);
@@ -57,6 +69,31 @@ public class SnapcastServer : IDisposable
         }
     }
 
+    public async Task SendAsync(Stream stream, CancellationToken ct)
+    {
+        var start = SnapcastClock.MicrosecondsNow();
+        long frame = 0;
+
+        while (!ct.IsCancellationRequested)
+        {
+            var data = new byte[BytesPerChunk];
+            var size = await stream.ReadAtLeastAsync(data, BytesPerChunk, false, ct);
+            if (size == 0) return;
+
+            var message = new WireChunkMessage
+            {
+                TimestampMicroseconds = start + frame * MicrosecondsPerSecond / SampleRate,
+                Data = data[..size]
+            };
+
+            lock (_lock)
+            {
+                _sessions.ForEach(x => x.Send(message));
+            }
+
+            frame += size / BytesPerFrame;
+        }
+    }
 
 
     public void Dispose()

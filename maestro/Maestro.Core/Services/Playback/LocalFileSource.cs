@@ -1,24 +1,20 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using System.Net.Sockets;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
 using Maestro.Core.Errors;
+using Maestro.Core.Services.Snapcast;
 
 namespace Maestro.Core.Services.Playback;
 
 /// <summary>
-/// Plays local audio files: ffmpeg decodes the file to raw PCM, and the PCM is sent over TCP
-/// to the snapserver stream described by <see cref="SnapcastStreamOptions"/>.
+/// Plays local audio files: ffmpeg decodes the file to raw PCM, and the PCM is sent
+/// to the <see cref="SnapcastServer"/> in the format described by <see cref="SnapcastStreamOptions"/>.
 /// Needs <c>ffmpeg</c> on the PATH.
 /// </summary>
-public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter errors) : IPlaybackSource, IAsyncDisposable
+public sealed class LocalFileSource(SnapcastStreamOptions stream, SnapcastServer server, ErrorReporter errors) : IPlaybackSource, IAsyncDisposable
 {
-    private const int PumpChunkMs = 20;
-    private const int BitsPerByte = 8;
-    private const int MsPerSecond = 1000;
-
     // Makes sure only one PlayAsync/Stop runs at a time.
     private readonly SemaphoreSlim _lock = new(1, 1);
 
@@ -42,7 +38,7 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
             await StopCoreAsync();
             _track = track;
             _startOffset = TimeSpan.Zero;
-            await StartCoreAsync(track, ct);
+            StartCore(track);
         }
         finally
         {
@@ -73,7 +69,7 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
         {
             if (_track is null || _playback is not null)
                 return;
-            await StartCoreAsync(_track, ct);
+            StartCore(_track);
         }
         finally
         {
@@ -100,25 +96,14 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
     }
 
     /// <summary>Plays <paramref name="track"/> from <see cref="_startOffset"/>.</summary>
-    private async Task StartCoreAsync(Track track, CancellationToken ct)
+    private void StartCore(Track track)
     {
-        // Connect first: if snapserver isn't reachable, fail before starting ffmpeg.
-        var tcp = new TcpClient { NoDelay = true };
-        try
-        {
-            await ConnectToSnapserverAsync(tcp, ct);
-            var ffmpeg = StartFfmpeg(track.Location.LocalPath, _startOffset);
+        var ffmpeg = StartFfmpeg(track.Location.LocalPath, _startOffset);
 
-            _playback = new CancellationTokenSource();
-            _sinceStart.Restart();
-            // Runs in the background until the track ends or is replaced/stopped.
-            _pump = PumpAsync(ffmpeg, tcp, _playback.Token);
-        }
-        catch
-        {
-            tcp.Dispose();
-            throw;
-        }
+        _playback = new CancellationTokenSource();
+        _sinceStart.Restart();
+        // Runs in the background until the track ends or is replaced/stopped.
+        _pump = PumpAsync(ffmpeg, _playback.Token);
     }
 
     private async Task StopCoreAsync()
@@ -127,18 +112,6 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
         await _pump; // PumpAsync never throws, so this just waits for cleanup.
         _playback?.Dispose();
         _playback = null;
-    }
-
-    private async Task ConnectToSnapserverAsync(TcpClient tcp, CancellationToken ct)
-    {
-        try
-        {
-            await tcp.ConnectAsync(stream.Host, stream.Port, ct);
-        }
-        catch (SocketException exception)
-        {
-            throw new MaestroException(ErrorCode.SnapserverUnreachable, new { message = exception.Message }, exception);
-        }
     }
 
     /// <summary>Starts ffmpeg so that it writes the decoded file, from <paramref name="startOffset"/> on, to stdout as raw PCM in the stream's format.</summary>
@@ -177,25 +150,22 @@ public sealed class LocalFileSource(SnapcastStreamOptions stream, ErrorReporter 
         }
     }
 
-    /// <summary>Copies ffmpeg's PCM output to snapserver until the file ends or playback is cancelled.</summary>
-    private async Task PumpAsync(Process ffmpeg, TcpClient tcp, CancellationToken ct)
+    /// <summary>Sends ffmpeg's PCM output to the snapcast server until the file ends or playback is cancelled.</summary>
+    private async Task PumpAsync(Process ffmpeg, CancellationToken ct)
     {
-        using (tcp)
         using (ffmpeg)
         {
             try
             {
-                var bytesPerSecond = stream.SampleRate * stream.Channels * (stream.BitDepth / BitsPerByte);
-                var bufferSize = Math.Max(1, bytesPerSecond * PumpChunkMs / MsPerSecond);
-                await ffmpeg.StandardOutput.BaseStream.CopyToAsync(tcp.GetStream(), bufferSize, ct);
+                await server.SendAsync(ffmpeg.StandardOutput.BaseStream, ct);
             }
             catch (OperationCanceledException)
             {
                 // Expects playback to be replaced or stopped
             }
-            catch (Exception ex) when (ex is IOException or SocketException)
+            catch (IOException ex)
             {
-                // snapserver closed the connection
+                // ffmpeg's output pipe broke
                 errors.Report(new MaestroException(ErrorCode.StreamInterrupted, new { message = ex.Message }, ex));
             }
             finally
