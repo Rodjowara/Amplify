@@ -7,21 +7,21 @@ namespace Maestro.Core.Services.Snapcast;
 internal class SnapcastSession : IDisposable
 {
     public TcpClient _client;
-    public Channel<byte[]> _queue;
+    public Channel<BaseMessage> _queue;
 
     private const int MaxQueuedMessages = 50;
-    private const int MaxPayloadSize = 1_000_000;
+
+    public bool IsReady { get; private set; }
 
     public SnapcastSession(TcpClient client)
     {
         _client = client;
-        _queue = Channel.CreateBounded<byte[]>(MaxQueuedMessages);
+        _queue = Channel.CreateBounded<BaseMessage>(MaxQueuedMessages);
     }
 
     public void Send(BaseMessage message)
     {
-        message.SentMicroseconds = SnapcastClock.MicrosecondsNow();
-        _queue.Writer.TryWrite(message.ToBytes());
+        _queue.Writer.TryWrite(message);
     }
 
     internal async Task StartAsync(CancellationToken ct)
@@ -35,7 +35,9 @@ internal class SnapcastSession : IDisposable
 
         await foreach (var message in _queue.Reader.ReadAllAsync(ct))
         {
-            await network.WriteAsync(message, ct);
+            message.SentMicroseconds = SnapcastClock.MicrosecondsNow();
+
+            await network.WriteAsync(message.ToBytes(), ct);
         }
     }
 
@@ -65,6 +67,7 @@ internal class SnapcastSession : IDisposable
                     });
 
                     Send(new CodecHeaderMessage());
+                    IsReady = true;
                     break;
 
                 case MessageType.Time:

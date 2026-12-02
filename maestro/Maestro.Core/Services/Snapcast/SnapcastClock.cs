@@ -11,6 +11,6 @@ internal static class SnapcastClock
         var timestamp = Stopwatch.GetTimestamp();
         var frequency = Stopwatch.Frequency;
 
-        return timestamp * MicrosecondsPerSecond / frequency;
+        return (long)((Int128)timestamp * MicrosecondsPerSecond / frequency);
     }
 }

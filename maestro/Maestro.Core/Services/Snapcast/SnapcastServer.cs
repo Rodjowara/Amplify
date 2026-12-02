@@ -17,6 +17,7 @@ public class SnapcastServer : IDisposable
     private const double ToneFrequency = 440;
     private const short ToneAmplitude = short.MaxValue / 4;
     private const long MicrosecondsPerSecond = 1_000_000;
+    private const long MaxLagMicroseconds = 500_000;
     private const int BytesPerFrame = Channels * sizeof(short);
     private const int BytesPerChunk = FramesPerChunk * BytesPerFrame;
 
@@ -80,15 +81,29 @@ public class SnapcastServer : IDisposable
             var size = await stream.ReadAtLeastAsync(data, BytesPerChunk, false, ct);
             if (size == 0) return;
 
+            var now = SnapcastClock.MicrosecondsNow();
+            var timestamp = start + frame * MicrosecondsPerSecond / SampleRate;
+
+            if (now - timestamp > MaxLagMicroseconds)
+            {
+                start = now;
+                frame = 0;
+                timestamp = start;
+            }
+
             var message = new WireChunkMessage
             {
-                TimestampMicroseconds = start + frame * MicrosecondsPerSecond / SampleRate,
+                TimestampMicroseconds = timestamp,
                 Data = data[..size]
             };
 
             lock (_lock)
             {
-                _sessions.ForEach(x => x.Send(message));
+                foreach (var session in _sessions)
+                {
+                    if (session.IsReady)
+                        session.Send(message);
+                }
             }
 
             frame += size / BytesPerFrame;
