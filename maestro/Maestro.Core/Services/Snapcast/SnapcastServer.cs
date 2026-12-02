@@ -1,4 +1,4 @@
-﻿using Maestro.Core.Models;
+﻿using Maestro.Core.Errors;
 using Maestro.Core.Services.Snapcast.Messages;
 using Microsoft.Extensions.Logging;
 using System.Net;
@@ -9,14 +9,15 @@ namespace Maestro.Core.Services.Snapcast;
 // REF: https://github.com/snapcast/snapcast/tree/develop/server
 public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> logger) : IDisposable
 {
-    private const int SampleRate = 48000;
-    private const int Channels = 2;
     private const int ChunkMilliseconds = 20;
-    private const int FramesPerChunk = SampleRate * ChunkMilliseconds / 1000;
+    private const int MillisecondsPerSecond = 1000;
     private const long MicrosecondsPerSecond = 1_000_000;
     private const long MaxLagMicroseconds = 500_000;
-    private const int BytesPerFrame = Channels * sizeof(short);
-    private const int BytesPerChunk = FramesPerChunk * BytesPerFrame;
+    private const int BitsPerByte = 8;
+
+    private int FramesPerChunk => options.SampleRate * ChunkMilliseconds / MillisecondsPerSecond;
+    private int BytesPerFrame => options.Channels * options.BitDepth / BitsPerByte;
+    private int BytesPerChunk => FramesPerChunk * BytesPerFrame;
 
     private readonly object _lock = new();
     private readonly TcpListener _listener = new(IPAddress.Any, options.Port);
@@ -27,7 +28,15 @@ public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> log
 
     public void Start()
     {
-        _listener.Start();
+        try
+        {
+            _listener.Start();
+        }
+        catch (SocketException ex)
+        {
+            throw new MaestroException(ErrorCode.SNAPCAST_PortInUse, new { port = options.Port }, ex);
+        }
+
         _ = StartAcceptAsync(_cancellation.Token);
     }
 
@@ -40,7 +49,7 @@ public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> log
                 var client = await _listener.AcceptTcpClientAsync(ct);
                 client.NoDelay = true;
 
-                var session = new SnapcastSession(client);
+                var session = new SnapcastSession(client, options);
                 lock (_lock) _sessions.Add(session);
 
                 _ = HandleAcceptAsync(session, ct);
@@ -62,6 +71,8 @@ public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> log
         catch (IOException) { }
         catch (InvalidDataException) { }
         catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+        catch (SocketException) { }
         finally
         {
             lock (_lock) _sessions.Remove(session);
@@ -81,7 +92,7 @@ public class SnapcastServer(SnapcastOptions options, ILogger<SnapcastServer> log
             if (size == 0) return;
 
             var now = SnapcastClock.MicrosecondsNow();
-            var timestamp = start + frame * MicrosecondsPerSecond / SampleRate;
+            var timestamp = start + frame * MicrosecondsPerSecond / options.SampleRate;
 
             if (now - timestamp > MaxLagMicroseconds)
             {

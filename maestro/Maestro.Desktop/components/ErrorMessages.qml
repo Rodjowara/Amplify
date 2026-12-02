@@ -11,6 +11,7 @@ QtObject {
         case "AMP_Unexpected": return qsTr("Amp %1 reported an error: %2").arg(argument("amp")).arg(argument("message"))
         case "FileNotFound": return qsTr("The file \"%1\" could not be found.").arg(argument("path"))
         case "FfmpegNotFound": return qsTr("ffmpeg is not installed. Install it and restart Maestro.")
+        case "SNAPCAST_PortInUse": return qsTr("Port %1 is already in use. Close other snapserver apps and restart Maestro.").arg(argument("port"))
         case "StreamInterrupted": return qsTr("Playback stopped because the file could not be read.")
         case "SPOTIFY_NotConnected": return qsTr("Spotify is not connected.")
         case "SPOTIFY_Unexpected": return qsTr("Spotify reported an error: %1").arg(argument("message"))

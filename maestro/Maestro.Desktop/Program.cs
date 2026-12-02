@@ -18,7 +18,6 @@ services.AddSingleton<IAmpManager, AmpManager>();
 
 services.AddSingleton<LocalFileSource>();
 
-services.AddSingleton<SnapcastStreamOptions>();
 services.AddSingleton<SnapcastOptions>();
 services.AddSingleton<SnapcastServer>();
 
@@ -38,5 +37,12 @@ TaskScheduler.UnobservedTaskException += (_, args) =>
 
 // QML
 Qml.LoadFromRootModule("Main");
-provider.GetRequiredService<SnapcastServer>().Start();
+try
+{
+    provider.GetRequiredService<SnapcastServer>().Start();
+}
+catch (MaestroException exception)
+{
+    errors.ShowErrorPage(exception);
+}
 Qml.WaitForExit();

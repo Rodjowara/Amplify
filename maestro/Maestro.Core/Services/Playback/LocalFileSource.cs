@@ -8,12 +8,7 @@ using Maestro.Core.Services.Snapcast;
 
 namespace Maestro.Core.Services.Playback;
 
-/// <summary>
-/// Plays local audio files: ffmpeg decodes the file to raw PCM, and the PCM is sent
-/// to the <see cref="SnapcastServer"/> in the format described by <see cref="SnapcastStreamOptions"/>.
-/// Needs <c>ffmpeg</c> on the PATH.
-/// </summary>
-public sealed class LocalFileSource(SnapcastStreamOptions stream, SnapcastServer server, ErrorReporter errors) : IPlaybackSource, IAsyncDisposable
+public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer server, ErrorReporter errors) : IPlaybackSource, IAsyncDisposable
 {
     // Makes sure only one PlayAsync/Stop runs at a time.
     private readonly SemaphoreSlim _lock = new(1, 1);

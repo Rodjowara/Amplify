@@ -14,6 +14,8 @@ public enum ErrorCode
     FfmpegNotFound,
     StreamInterrupted,
 
+    SNAPCAST_PortInUse,
+
     SPOTIFY_NotConnected,
     SPOTIFY_Unexpected,
 }

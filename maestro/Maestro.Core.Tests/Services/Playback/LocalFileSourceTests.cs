@@ -2,7 +2,7 @@ using Maestro.Core.Errors;
 using Maestro.Core.Models;
 using Maestro.Core.Services.Playback;
 using Maestro.Core.Services.Snapcast;
-using Microsoft.Extensions.Logging.Abstractions;
+using Moq.AutoMock;
 
 namespace Maestro.Core.Tests.Services.Playback;
 
@@ -40,6 +40,12 @@ public class LocalFileSourceTests : IDisposable
         await source.ResumeAsync(TestContext.Current.CancellationToken);
     }
 
-    private static LocalFileSource CreateSource() =>
-        new(new SnapcastStreamOptions(), new SnapcastServer(new SnapcastOptions(), NullLogger<SnapcastServer>.Instance), new ErrorReporter());
+    private static LocalFileSource CreateSource()
+    {
+        var mocker = new AutoMocker();
+        mocker.Use(new SnapcastOptions { Port = 0 });
+        mocker.Use(mocker.CreateInstance<SnapcastServer>());
+
+        return mocker.CreateInstance<LocalFileSource>();
+    }
 }

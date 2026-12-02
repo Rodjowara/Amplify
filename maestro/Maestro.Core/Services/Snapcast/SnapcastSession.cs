@@ -8,15 +8,17 @@ internal class SnapcastSession : IDisposable
 {
     public TcpClient _client;
     public Channel<BaseMessage> _queue;
+    private readonly SnapcastOptions _options;
 
     private const int MaxQueuedMessages = 50;
-    private const int MaxPayloadSize = 1_000_000;
+    private const int MaxPayloadSize = 1000000;
 
     public bool IsReady { get; private set; }
 
-    public SnapcastSession(TcpClient client)
+    public SnapcastSession(TcpClient client, SnapcastOptions options)
     {
         _client = client;
+        _options = options;
         _queue = Channel.CreateBounded<BaseMessage>(MaxQueuedMessages);
     }
 
@@ -31,7 +33,15 @@ internal class SnapcastSession : IDisposable
 
     internal async Task StartAsync(CancellationToken ct)
     {
-        await Task.WhenAny(ReadMessagesAsync(ct), WriteMessagesAsync(ct));
+        var read = ReadMessagesAsync(ct);
+        var write = WriteMessagesAsync(ct);
+
+        // NOTE: when one loop ends, stop the other and await both, so neither leaks
+        await Task.WhenAny(read, write);
+        _queue.Writer.TryComplete();
+        _client.Client.Close();
+
+        await Task.WhenAll(read, write);
     }
 
     private async Task WriteMessagesAsync(CancellationToken ct)
@@ -75,7 +85,12 @@ internal class SnapcastSession : IDisposable
                         RefersTo = header.Id
                     });
 
-                    Send(new CodecHeaderMessage());
+                    Send(new CodecHeaderMessage()
+                    {
+                        SampleRate = _options.SampleRate,
+                        Bits = (short)_options.BitDepth,
+                        Channels = (short)_options.Channels
+                    });
                     IsReady = true;
                     break;
 
@@ -93,8 +108,7 @@ internal class SnapcastSession : IDisposable
 
     public void Dispose()
     {
-        _client.Close();
+        _queue.Writer.TryComplete();
         _client.Dispose();
     }
-
 }
