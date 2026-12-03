@@ -22,7 +22,7 @@ public class TrackManager : ITrackManager
         return Task.CompletedTask;
     }
 
-    // TODO: we use string id we get from spotify, but myb it would be better to use Guid?
+    // TODO: we use string id we got from spotify, but myb it would be better to use Guid?
     public Task RemoveAsync(string id)
     {
         var track = _tracks.Find(x => x.Id == id);
