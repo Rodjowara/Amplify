@@ -2,6 +2,7 @@ using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
 using Maestro.Core.Services;
+using Maestro.Desktop.Models;
 using Qt.Quick;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -45,7 +46,7 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged, IDisposabl
         _trackManager.TrackRemoved -= OnTrackRemoved;
     }
 
-    public ObservableCollection<TrackViewModel> Results { get; } = new();
+    public ObservableCollection<TrackSearchItem> Results { get; } = new();
 
     public bool IsSpotifyConnected => _spotify.IsConnected;
 
@@ -105,7 +106,7 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged, IDisposabl
             Results.Clear();
 
             foreach (var track in tracks)
-                Results.Add(new TrackViewModel(track) { 
+                Results.Add(new TrackSearchItem(track) { 
                     InPlaylist = playlistIdSet.Contains(track.Id) 
                 });
         }

@@ -1,6 +1,7 @@
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
+using Maestro.Desktop.Models;
 using Qt.Quick;
 using System.Collections.ObjectModel;
 namespace Maestro.Desktop.ViewModels;
@@ -8,7 +9,7 @@ namespace Maestro.Desktop.ViewModels;
 [QmlElement]
 public class PlaylistViewModel : BaseViewModel, IDisposable
 {
-    public ObservableCollection<TrackViewModel> Tracks { get; } = new();
+    public ObservableCollection<TrackItem> Tracks { get; } = new();
 
     private readonly ITrackManager _trackManager;
     private readonly ErrorReporter _errors;
@@ -28,9 +29,9 @@ public class PlaylistViewModel : BaseViewModel, IDisposable
         _trackManager.TrackRemoved -= OnTrackRemoved;
     }
 
-    public void Add(TrackViewModel track) => _ = AddAsync(track);
+    public void Add(TrackItem track) => _ = AddAsync(track);
 
-    private async Task AddAsync(TrackViewModel track)
+    private async Task AddAsync(TrackItem track)
     {
         try
         {
@@ -42,9 +43,9 @@ public class PlaylistViewModel : BaseViewModel, IDisposable
         }
     }
 
-    public void Remove(TrackViewModel track) => _ = RemoveAsync(track);
+    public void Remove(TrackItem track) => _ = RemoveAsync(track);
 
-    private async Task RemoveAsync(TrackViewModel track)
+    private async Task RemoveAsync(TrackItem track)
     {
         try
         {
@@ -56,7 +57,7 @@ public class PlaylistViewModel : BaseViewModel, IDisposable
         }
     }
 
-    private void OnTrackAdded(Track track) => Tracks.Add(new TrackViewModel(track));
+    private void OnTrackAdded(Track track) => Tracks.Add(new TrackItem(track));
 
     private void OnTrackRemoved(Track track)
     {
