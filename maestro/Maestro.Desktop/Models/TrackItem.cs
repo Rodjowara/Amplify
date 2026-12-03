@@ -9,6 +9,7 @@ public class TrackItem
     public string Album { get; }
     public string Duration { get; }
     public string ArtUrl { get; }
+    public bool InPlaylist { get; init; }
 
     public TrackItem(Track track)
     {

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import Amplify
 import components
@@ -8,14 +9,6 @@ Item {
     id: root
 
     required property var search
-
-    readonly property int searchDebounceMs: 300
-
-    Timer {
-        id: searchDebounce
-        interval: root.searchDebounceMs
-        onTriggered: root.search.search(searchField.text)
-    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -57,40 +50,46 @@ Item {
             }
         }
 
-        TextField {
-            id: searchField
-            placeholderText: qsTr("Search Spotify for songs or artists")
-            enabled: root.search.isSpotifyConnected
+        SearchDropdown {
+            search: root.search
             Layout.fillWidth: true
-            onTextChanged: searchDebounce.restart()
-        }
-
-        Label {
-            visible: text !== ""
-            text: root.search.isSearching ? qsTr("Searching…")
-                : searchField.text.trim() !== "" && !searchDebounce.running && results.count === 0 ? qsTr("No results")
-                : ""
-            color: Theme.colors.textSubtle
-            font.pixelSize: Theme.fontSize.normal
         }
 
         ListView {
-            id: results
             clip: true
-            spacing: 2
-            model: root.search.results
             Layout.fillWidth: true
             Layout.fillHeight: true
 
+            model: ListModel {
+                ListElement { title: "Night Drive"; artist: "Kelora"; duration: "3:24" }
+                ListElement { title: "Analog Sunrise"; artist: "Fieldtone"; duration: "4:02" }
+                ListElement { title: "Static Bloom"; artist: "Voss & Rai"; duration: "2:57" }
+                ListElement { title: "Low Tide"; artist: "Marren"; duration: "3:41" }
+                ListElement { title: "Glass Room"; artist: "Kelora"; duration: "3:15" }
+            }
+
             delegate: TrackRow {
-                required property var item
+                required title
+                required artist
+                required duration
 
                 width: ListView.view.width
-                title: item.title
-                artist: item.artist
-                album: item.album
-                duration: item.duration
-                artSource: item.artUrl
+                leading: IconImage {
+                    source: Icons.drag
+                    color: Theme.colors.textSubtle
+                    sourceSize.width: Theme.size.icon
+                    sourceSize.height: Theme.size.icon
+                }
+
+                AmplifyButton {
+                    variant: AmplifyButton.Variant.Ghost
+                    display: AbstractButton.IconOnly
+                    text: qsTr("Remove")
+                    icon.source: Icons.close
+                    implicitWidth: Theme.size.compactControlHeight
+                    implicitHeight: Theme.size.compactControlHeight
+                    radius: Theme.radius.small
+                }
             }
         }
     }
