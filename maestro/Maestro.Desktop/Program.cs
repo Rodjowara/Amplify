@@ -11,6 +11,7 @@ using Qt.Quick;
 // SERVICES
 var builder = Host.CreateApplicationBuilder(args);
 var services = builder.Services;
+
 services.AddSingleton<ErrorReporter>();
 services.AddSingleton<IAmpManager, AmpManager>();
 

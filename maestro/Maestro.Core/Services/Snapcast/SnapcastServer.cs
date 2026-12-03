@@ -45,8 +45,6 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
 
     public Task StopAsync(CancellationToken ct)
     {
-        if (_cancellation.IsCancellationRequested) return Task.CompletedTask;
-
         _cancellation.Cancel();
         _listener.Stop();
 
@@ -105,20 +103,20 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
             if (size == 0) return;
 
             var timestamp = start + frame * MicrosecondsPerSecond / options.SampleRate;
-            frame += size / BytesPerFrame;
-
-            var next = start + frame * MicrosecondsPerSecond / options.SampleRate;
             var now = SnapcastClock.MicrosecondsNow();
 
-            if (next > now)
-            {
-                await Task.Delay(TimeSpan.FromMicroseconds(next - now), ct);
-            }
-            else if (now - next > MaxLagMicroseconds)
+            if (now - timestamp > MaxLagMicroseconds)
             {
                 start = now;
                 frame = 0;
+                timestamp = now;
             }
+            else if (timestamp > now)
+            {
+                await Task.Delay(TimeSpan.FromMicroseconds(timestamp - now), ct);
+            }
+
+            frame += size / BytesPerFrame;
 
             // OLD
             //var now = SnapcastClock.MicrosecondsNow();
@@ -152,7 +150,8 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
 
     public void Dispose()
     {
-        StopAsync(CancellationToken.None);
+        _cancellation.Cancel();
+        _listener.Stop();
 
         lock (_lock)
         {
