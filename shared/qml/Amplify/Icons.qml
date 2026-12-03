@@ -18,4 +18,6 @@ QtObject {
     readonly property url channel: Qt.resolvedUrl("icons/channel.svg")
     readonly property url equalizer: Qt.resolvedUrl("icons/equalizer.svg")
     readonly property url check: Qt.resolvedUrl("icons/check.svg")
+    readonly property url search: Qt.resolvedUrl("icons/search.svg")
+    readonly property url drag: Qt.resolvedUrl("icons/drag.svg")
 }
