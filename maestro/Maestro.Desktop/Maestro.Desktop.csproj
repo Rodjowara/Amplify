@@ -36,7 +36,6 @@
     <Compile Include="ViewModels\PlaybackViewModel.cs" />
     <Compile Include="ViewModels\SidebarViewModel.cs" />
     <Compile Include="Program.cs" />
-    <Compile Include="SnapserverBootstrap.cs" />
     <Compile Include="QtSynchronizationContext.cs" />
     <Compile Include="ViewModels\BaseViewModel.cs" />
     <Compile Include="ViewModels\SpotifyViewModel.cs" />
@@ -48,6 +47,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
   </ItemGroup>
 
   <ItemGroup>

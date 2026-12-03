@@ -12,10 +12,9 @@ public enum ErrorCode
 
     FileNotFound,
     FfmpegNotFound,
-    SnapserverUnreachable,
     StreamInterrupted,
 
-    SnapserverStartFailed,
+    SNAPCAST_PortInUse,
 
     SPOTIFY_NotConnected,
     SPOTIFY_Unexpected,
