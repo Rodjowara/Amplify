@@ -97,18 +97,17 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged, IDisposabl
         try
         {
             var tracks = await _trackSearch.SearchTracksAsync(_query, SearchResultLimit);
+            var playlistIdSet = (await _trackManager.GetListAsync()).Select(x => x.Id).ToHashSet();
+            
             if (searchId != _latestSearchId)
                 return;
 
             Results.Clear();
-            foreach (var track in tracks)
-            {
-                var playlistTrack = await _trackManager.GetAsync(track.Id);
 
+            foreach (var track in tracks)
                 Results.Add(new TrackViewModel(track) { 
-                    InPlaylist = playlistTrack is not null 
+                    InPlaylist = playlistIdSet.Contains(track.Id) 
                 });
-            }
         }
         catch (Exception exception)
         {
