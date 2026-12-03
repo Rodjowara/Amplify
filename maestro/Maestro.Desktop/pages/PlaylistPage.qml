@@ -9,6 +9,7 @@ Item {
     id: root
 
     required property var search
+    required property var playlist
 
     ColumnLayout {
         anchors.fill: parent
@@ -52,6 +53,7 @@ Item {
 
         SearchDropdown {
             search: root.search
+            playlist: root.playlist
             Layout.fillWidth: true
         }
 
@@ -60,20 +62,17 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            model: ListModel {
-                ListElement { title: "Night Drive"; artist: "Kelora"; duration: "3:24" }
-                ListElement { title: "Analog Sunrise"; artist: "Fieldtone"; duration: "4:02" }
-                ListElement { title: "Static Bloom"; artist: "Voss & Rai"; duration: "2:57" }
-                ListElement { title: "Low Tide"; artist: "Marren"; duration: "3:41" }
-                ListElement { title: "Glass Room"; artist: "Kelora"; duration: "3:15" }
-            }
+            model: root.playlist.tracks
 
             delegate: TrackRow {
-                required title
-                required artist
-                required duration
+                id: track
+
+                required property var item
 
                 width: ListView.view.width
+                title: item.title
+                artist: item.artist
+                duration: item.duration
                 leading: IconImage {
                     source: Icons.drag
                     color: Theme.colors.textSubtle
@@ -85,6 +84,7 @@ Item {
                     variant: AmplifyButton.Variant.Ghost
                     display: AbstractButton.IconOnly
                     text: qsTr("Remove")
+                    onClicked: root.playlist.remove(track.item)
                     icon.source: Icons.close
                     implicitWidth: Theme.size.compactControlHeight
                     implicitHeight: Theme.size.compactControlHeight

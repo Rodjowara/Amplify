@@ -52,6 +52,10 @@ ApplicationWindow {
         id: searchModel
     }
 
+    PlaylistViewModel {
+        id: playlist
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -75,6 +79,7 @@ ApplicationWindow {
 
                 PlaylistPage {
                     search: searchModel
+                    playlist: playlist
                 }
                 SettingsPage { spotify: spotify }
                 AmpPage { amp: nav.selectedAmp }

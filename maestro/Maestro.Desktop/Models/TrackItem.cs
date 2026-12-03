@@ -4,15 +4,18 @@ namespace Maestro.Desktop.Models;
 
 public class TrackItem
 {
+    internal Track Track { get; }
+    public string Id { get; }
     public string Title { get; }
     public string Artist { get; }
     public string Album { get; }
     public string Duration { get; }
     public string ArtUrl { get; }
-    public bool InPlaylist { get; init; }
 
     public TrackItem(Track track)
     {
+        Track = track;
+        Id = track.Id;
         Title = track.Title;
         Artist = track.Artist;
         Album = track.Album;

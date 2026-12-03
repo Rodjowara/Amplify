@@ -11,7 +11,9 @@ using Qt.Quick;
 // SERVICES
 var services = new ServiceCollection();
 services.AddSingleton<ErrorReporter>();
+
 services.AddSingleton<IAmpManager, AmpManager>();
+services.AddSingleton<ITrackManager, TrackManager>();
 
 services.AddSingleton<LocalFileSource>();
 

@@ -19,4 +19,6 @@ public enum ErrorCode
 
     SPOTIFY_NotConnected,
     SPOTIFY_Unexpected,
+
+    TRACK_AlreadyAdded,
 }
