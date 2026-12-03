@@ -11,13 +11,6 @@ public class TrackManager : ITrackManager
     public event Action<Track>? TrackAdded;
     public event Action<Track>? TrackRemoved;
 
-    public Task<Track?> GetAsync(string id)
-    {
-        var track = _tracks.Find(x => x.Id == id);
-
-        return Task.FromResult(track);
-    }
-
     public Task AddAsync(Track track)
     {
         ValidateTrack(track);

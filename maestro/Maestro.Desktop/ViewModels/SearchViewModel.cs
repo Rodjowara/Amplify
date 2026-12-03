@@ -1,7 +1,7 @@
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
+using Maestro.Core.Models;
 using Maestro.Core.Services;
-using Maestro.Desktop.Models;
 using Qt.Quick;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -10,7 +10,7 @@ using System.Runtime.CompilerServices;
 namespace Maestro.Desktop.ViewModels;
 
 [QmlElement]
-public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
+public class SearchViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -19,6 +19,7 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
     private readonly SpotifyConnection _spotify;
     private readonly ITrackSearch _trackSearch;
     private readonly ErrorReporter _errors;
+    private readonly ITrackManager _trackManager;
     private int _latestSearchId;
     private string _query = "";
 
@@ -27,14 +28,24 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
         _spotify = GetRequiredService<SpotifyConnection>();
         _trackSearch = GetRequiredService<ITrackSearch>();
         _errors = GetRequiredService<ErrorReporter>();
+        _trackManager = GetRequiredService<ITrackManager>();
         _spotify.Changed += () =>
         {
             OnPropertyChanged(nameof(IsSpotifyConnected));
             OnPropertyChanged(nameof(IsConnecting));
         };
+
+        _trackManager.TrackAdded += OnTrackAdded;
+        _trackManager.TrackRemoved += OnTrackRemoved;
     }
 
-    public ObservableCollection<TrackItem> Results { get; } = new();
+    public void Dispose()
+    {
+        _trackManager.TrackAdded -= OnTrackAdded;
+        _trackManager.TrackRemoved -= OnTrackRemoved;
+    }
+
+    public ObservableCollection<TrackViewModel> Results { get; } = new();
 
     public bool IsSpotifyConnected => _spotify.IsConnected;
 
@@ -91,7 +102,7 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
 
             Results.Clear();
             foreach (var track in tracks)
-                Results.Add(new TrackItem(track));
+                Results.Add(new TrackViewModel(track));
         }
         catch (Exception exception)
         {
@@ -103,6 +114,16 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged
             if (searchId == _latestSearchId)
                 IsSearching = false;
         }
+    }
+
+    private void OnTrackAdded(Track track) => SetInPlaylist(track.Id, true);
+
+    private void OnTrackRemoved(Track track) => SetInPlaylist(track.Id, false);
+
+    private void SetInPlaylist(string id, bool inPlaylist)
+    {
+        foreach (var result in Results.Where(x => x.Id == id))
+            result.InPlaylist = inPlaylist;
     }
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)

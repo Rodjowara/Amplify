@@ -53,6 +53,7 @@ Item {
 
         SearchDropdown {
             search: root.search
+            playlist: root.playlist
             Layout.fillWidth: true
         }
 
@@ -64,12 +65,14 @@ Item {
             model: root.playlist.tracks
 
             delegate: TrackRow {
-                required property int index
-                required title
-                required artist
-                required duration
+                id: track
+
+                required property var item
 
                 width: ListView.view.width
+                title: item.title
+                artist: item.artist
+                duration: item.duration
                 leading: IconImage {
                     source: Icons.drag
                     color: Theme.colors.textSubtle
@@ -81,7 +84,7 @@ Item {
                     variant: AmplifyButton.Variant.Ghost
                     display: AbstractButton.IconOnly
                     text: qsTr("Remove")
-                    onClicked: root.playlist.remove(index)
+                    onClicked: root.playlist.remove(track.item)
                     icon.source: Icons.close
                     implicitWidth: Theme.size.compactControlHeight
                     implicitHeight: Theme.size.compactControlHeight

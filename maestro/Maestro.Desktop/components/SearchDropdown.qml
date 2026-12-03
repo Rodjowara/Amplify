@@ -8,6 +8,7 @@ TextField {
     id: root
 
     required property var search
+    required property var playlist
 
     readonly property int searchDebounceMs: 300
     readonly property int maxResultsHeight: 320
@@ -125,7 +126,9 @@ TextField {
                         implicitWidth: Theme.size.compactControlHeight
                         implicitHeight: Theme.size.compactControlHeight
                         radius: Theme.radius.small
-                        onClicked: root.search.addToPlaylist(result.item.id)
+                        onClicked: result.item.inPlaylist 
+                            ? root.playlist.remove(result.item) 
+                            : root.playlist.add(result.item)
                     }
                 }
             }
