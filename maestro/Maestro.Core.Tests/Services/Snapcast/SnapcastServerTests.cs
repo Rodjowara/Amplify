@@ -2,6 +2,8 @@ using Maestro.Core.Models;
 using Maestro.Core.Services.Snapcast;
 using Maestro.Core.Services.Snapcast.Messages;
 using Moq.AutoMock;
+using System.Diagnostics;
+using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
 
@@ -16,6 +18,11 @@ public class SnapcastServerTests
     private const int ChunkBytes = 3840;
     private const int WireChunkDataOffset = 12;
     private const int NotReadyWaitMilliseconds = 200;
+    private const long ChunkMicroseconds = 20000;
+    private const int PacedChunkCount = 3;
+    private const int DelayToleranceMilliseconds = 1;
+    private const long MaxLagMicroseconds = 500000;
+    private const int StallMilliseconds = 700;
 
 
 
@@ -82,6 +89,53 @@ public class SnapcastServerTests
         Assert.Equal(0, notReady.Available);
     }
 
+    [Fact(Timeout = TimeoutMilliseconds)]
+    public async Task SendAsync_PacesChunks_OnServerClock()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var server = await CreateServerAsync(ct);
+        using var client = await ConnectReadyAsync(server, ct);
+        var network = client.GetStream();
+
+        var stopwatch = Stopwatch.StartNew();
+        await server.SendAsync(new MemoryStream(new byte[ChunkBytes * PacedChunkCount]), ct);
+        stopwatch.Stop();
+
+        var timestamps = new List<long>();
+        for (var i = 0; i < PacedChunkCount; i++)
+        {
+            var (_, payload) = await ReadMessageAsync(network, ct);
+            timestamps.Add(ReadTimestamp(payload));
+        }
+
+        Assert.All(timestamps.Zip(timestamps.Skip(1)), pair => Assert.Equal(ChunkMicroseconds, pair.Second - pair.First));
+        Assert.True(stopwatch.Elapsed >= TimeSpan.FromMicroseconds((PacedChunkCount - 1) * ChunkMicroseconds) - TimeSpan.FromMilliseconds(DelayToleranceMilliseconds));
+    }
+
+    [Fact(Timeout = TimeoutMilliseconds)]
+    public async Task SendAsync_AfterStall_ResetsTimestampToNow()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var server = await CreateServerAsync(ct);
+        using var client = await ConnectReadyAsync(server, ct);
+        var network = client.GetStream();
+
+        using var writer = new AnonymousPipeServerStream(PipeDirection.Out);
+        using var reader = new AnonymousPipeClientStream(PipeDirection.In, writer.ClientSafePipeHandle);
+        var sending = Task.Run(() => server.SendAsync(reader, ct), ct);
+
+        await writer.WriteAsync(new byte[ChunkBytes], ct);
+        await Task.Delay(StallMilliseconds, ct);
+        await writer.WriteAsync(new byte[ChunkBytes], ct);
+        writer.Dispose();
+        await sending;
+
+        var (_, first) = await ReadMessageAsync(network, ct);
+        var (_, second) = await ReadMessageAsync(network, ct);
+
+        Assert.True(ReadTimestamp(second) - ReadTimestamp(first) > MaxLagMicroseconds);
+    }
+
     private static async Task<SnapcastServer> CreateServerAsync(CancellationToken ct)
     {
         var mocker = new AutoMocker();
@@ -100,6 +154,23 @@ public class SnapcastServerTests
 
         return client;
     }
+
+    private static async Task<TcpClient> ConnectReadyAsync(SnapcastServer server, CancellationToken ct)
+    {
+        var client = await ConnectAsync(server, ct);
+        var network = client.GetStream();
+
+        await network.WriteAsync(CreateHelloHeader(RequestId), ct);
+        await network.WriteAsync(new TimeMessage { Id = RequestId }.ToBytes(), ct);
+        await ReadMessageAsync(network, ct);
+        await ReadMessageAsync(network, ct);
+        await ReadMessageAsync(network, ct);
+
+        return client;
+    }
+
+    private static long ReadTimestamp(byte[] wireChunkPayload) =>
+        BitConverter.ToInt32(wireChunkPayload, 0) * MicrosecondsPerSecond + BitConverter.ToInt32(wireChunkPayload, 4);
 
     private static byte[] CreateHelloHeader(ushort id)
     {
