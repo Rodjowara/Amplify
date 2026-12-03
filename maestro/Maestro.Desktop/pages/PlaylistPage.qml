@@ -9,6 +9,7 @@ Item {
     id: root
 
     required property var search
+    required property var playlist
 
     ColumnLayout {
         anchors.fill: parent
@@ -60,15 +61,10 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            model: ListModel {
-                ListElement { title: "Night Drive"; artist: "Kelora"; duration: "3:24" }
-                ListElement { title: "Analog Sunrise"; artist: "Fieldtone"; duration: "4:02" }
-                ListElement { title: "Static Bloom"; artist: "Voss & Rai"; duration: "2:57" }
-                ListElement { title: "Low Tide"; artist: "Marren"; duration: "3:41" }
-                ListElement { title: "Glass Room"; artist: "Kelora"; duration: "3:15" }
-            }
+            model: root.playlist.tracks
 
             delegate: TrackRow {
+                required property int index
                 required title
                 required artist
                 required duration
@@ -85,6 +81,7 @@ Item {
                     variant: AmplifyButton.Variant.Ghost
                     display: AbstractButton.IconOnly
                     text: qsTr("Remove")
+                    onClicked: root.playlist.remove(index)
                     icon.source: Icons.close
                     implicitWidth: Theme.size.compactControlHeight
                     implicitHeight: Theme.size.compactControlHeight

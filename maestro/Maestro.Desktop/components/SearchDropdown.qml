@@ -107,25 +107,25 @@ TextField {
                 delegate: TrackRow {
                     id: result
 
-                    required property url artUrl
-                    required property bool inPlaylist
-                    required title
-                    required artist
-                    required album
-                    required duration
+                    required property var item
 
                     width: ListView.view.width
-                    artSource: artUrl
+                    title: item.title
+                    artist: item.artist
+                    album: item.album
+                    duration: item.duration
+                    artSource: item.artUrl
 
                     AmplifyButton {
                         variant: AmplifyButton.Variant.Ghost
                         display: AbstractButton.IconOnly
-                        checked: result.inPlaylist
+                        checked: result.item.inPlaylist
                         text: checked ? qsTr("In playlist") : qsTr("Add to playlist")
                         icon.source: checked ? Icons.check : Icons.plus
                         implicitWidth: Theme.size.compactControlHeight
                         implicitHeight: Theme.size.compactControlHeight
                         radius: Theme.radius.small
+                        onClicked: root.search.addToPlaylist(result.item.id)
                     }
                 }
             }
