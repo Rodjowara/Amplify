@@ -102,7 +102,13 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged, IDisposabl
 
             Results.Clear();
             foreach (var track in tracks)
-                Results.Add(new TrackViewModel(track));
+            {
+                var playlistTrack = await _trackManager.GetAsync(track.Id);
+
+                Results.Add(new TrackViewModel(track) { 
+                    InPlaylist = playlistTrack is not null 
+                });
+            }
         }
         catch (Exception exception)
         {
