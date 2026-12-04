@@ -1,5 +1,6 @@
 ﻿using Amplify.Amp;
 using Grpc.Core;
+using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Maestro.Core.Errors;
 using Maestro.Core.Models;
@@ -28,6 +29,8 @@ public class AmpConnection : IDisposable
 
     public Amp Amp { get; }
 
+    public event Action<AmpState>? StateChanged;
+
     internal AmpConnection(Amp amp, AmpConnectionOptions options)
     {
         Amp = amp;
@@ -44,7 +47,10 @@ public class AmpConnection : IDisposable
             }
         });
 
-        _client = new AmpService.AmpServiceClient(_channel);
+        var interceptor = new AmpConnectionInterceptor(_options.Host);
+        var invoker = _channel.Intercept(interceptor);
+
+        _client = new AmpService.AmpServiceClient(invoker);
     }
 
     public void Dispose()
@@ -62,15 +68,7 @@ public class AmpConnection : IDisposable
             SnapcastPort = _options.SnapcastPort,
         };
 
-        HandshakeResponse response;
-        try
-        {
-            response = await _client.HandshakeAsync(request, deadline: DateTime.UtcNow + CallTimeout, cancellationToken: ct);
-        }
-        catch (RpcException exception)
-        {
-            throw new MaestroException(exception, new { amp = _options.Host });
-        }
+        var response = await _client.HandshakeAsync(request, deadline: DateTime.UtcNow + CallTimeout, cancellationToken: ct);
 
         if (!response.Success)
             throw new MaestroException(ErrorCode.AMP_Unexpected, new { amp = _options.Host, message = response.Error });
@@ -91,48 +89,37 @@ public class AmpConnection : IDisposable
                 using var call = _client.MonitorState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
-                    Amp.Volume = response.Volume;
-                    Amp.IsOnline = true;
+                    var state = new AmpState
+                    {
+                        IsOnline = true,
+                        Volume = response.Volume
+                    };
+
+                    StateChanged?.Invoke(state);
                 }
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
-            catch (Exception exception) when (exception is RpcException or MaestroException) { }
+            catch (MaestroException) { }
 
-            Amp.IsOnline = false;
+            StateChanged?.Invoke(new AmpState { IsOnline = false });
 
             try { await Task.Delay(ReconnectDelay, ct); }
             catch (OperationCanceledException) { return; }
         }
     }
 
-    private bool _setVolumeGuard;
-    public async Task SetVolumeAsync(uint volume, CancellationToken ct = default)
+    public async Task SetVolumeAsync(uint volume)
     {
-        Amp.Volume = volume;
-        if (_setVolumeGuard) return;
-        _setVolumeGuard = true;
-
-        // TODO: Helper function
-        try
+        var request = new SetVolumeRequest()
         {
-            uint sentVolume;
+            Volume = volume
+        };
 
-            do
-            {
-                sentVolume = Amp.Volume;
-                await _client.SetVolumeAsync(
-                    new SetVolumeRequest { Volume = sentVolume },
-                    deadline: DateTime.UtcNow + CallTimeout, 
-                    cancellationToken: _cancellation.Token
-                );
-            }
-            while (sentVolume != Amp.Volume);
-        }
-        catch (RpcException) { }
-        finally
-        {
-            _setVolumeGuard = false;
-        }
+        await _client.SetVolumeAsync(
+            request,
+            deadline: DateTime.UtcNow + CallTimeout,
+            cancellationToken: _cancellation.Token
+        );
     }
 
     private string GetLocalIpAddress()

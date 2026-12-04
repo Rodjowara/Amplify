@@ -1,18 +1,16 @@
 ﻿using Grpc.Core;
 using Grpc.Core.Interceptors;
 using Maestro.Core.Errors;
-using Maestro.Core.Models;
-using SpotifyAPI.Web.Http;
 
 namespace Maestro.Core.Services;
 
 public class AmpConnectionInterceptor : Interceptor
 {
-    private readonly Amp _amp;
+    private readonly string _host;
 
-    public AmpConnectionInterceptor(Amp amp)
+    public AmpConnectionInterceptor(string host)
     {
-        _amp = amp;
+        _host = host;
     }
 
     public override AsyncUnaryCall<TResponse> AsyncUnaryCall<TRequest, TResponse>(TRequest request, ClientInterceptorContext<TRequest, TResponse> context, AsyncUnaryCallContinuation<TRequest, TResponse> continuation)
@@ -73,7 +71,7 @@ public class AmpConnectionInterceptor : Interceptor
         }
         catch (RpcException ex) when (ex.StatusCode != StatusCode.Cancelled)
         {
-            throw new MaestroException(ex, new { amp = _amp.Ip });
+            throw new MaestroException(ex, new { amp = _host });
         }
     }
 
@@ -85,7 +83,7 @@ public class AmpConnectionInterceptor : Interceptor
         }
         catch (RpcException ex)
         {
-            throw new MaestroException(ex);
+            throw new MaestroException(ex, new { amp = _host });
         }
     }
 
@@ -97,7 +95,7 @@ public class AmpConnectionInterceptor : Interceptor
         }
         catch (RpcException ex)
         {
-            throw new MaestroException(ex);
+            throw new MaestroException(ex, new { amp = _host });
         }
     }
 
