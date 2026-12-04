@@ -86,8 +86,6 @@ public class AmpConnection : IDisposable
         {
             try
             {
-                await _channel.ConnectAsync(ct);
-
                 await HandshakeAsync(ct);
 
                 using var call = _client.MonitorState(new MonitorStateRequest(), cancellationToken: ct);
@@ -107,7 +105,7 @@ public class AmpConnection : IDisposable
 
             StateChanged?.Invoke(new AmpState { IsOnline = false });
 
-            try { await Task.Delay(TimeSpan.FromMicroseconds(500), ct); }
+            try { await Task.Delay(TimeSpan.FromMilliseconds(500), ct); }
             catch (OperationCanceledException) { return; }
         }
     }
