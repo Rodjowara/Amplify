@@ -119,11 +119,7 @@ public class AmpConnection : IDisposable
             Volume = volume
         };
 
-        await _client.SetVolumeAsync(
-            request,
-            deadline: Deadline,
-            cancellationToken: ct
-        );
+        await _client.SetVolumeAsync(request, deadline: Deadline, cancellationToken: ct);
     }
 
     private string GetLocalIpAddress()
