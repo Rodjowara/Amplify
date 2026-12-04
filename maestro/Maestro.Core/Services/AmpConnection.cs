@@ -19,16 +19,14 @@ internal class AmpConnectionOptions
 
 public class AmpConnection : IDisposable
 {
-    private static readonly TimeSpan CallTimeout = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(2);
-
     private readonly AmpConnectionOptions _options;
     private readonly GrpcChannel _channel;
     private readonly AmpService.AmpServiceClient _client;
     private readonly CancellationTokenSource _cancellation = new();
 
-    public Amp Amp { get; }
+    private static DateTime Deadline => DateTime.UtcNow.Add(TimeSpan.FromSeconds(3));
 
+    public Amp Amp { get; }
     public event Action<AmpState>? StateChanged;
 
     internal AmpConnection(Amp amp, AmpConnectionOptions options)
@@ -36,15 +34,21 @@ public class AmpConnection : IDisposable
         Amp = amp;
         _options = options;
 
+        var handler = new SocketsHttpHandler
+        {
+            ConnectTimeout = TimeSpan.FromSeconds(3),
+            PooledConnectionIdleTimeout = Timeout.InfiniteTimeSpan,
+            KeepAlivePingDelay = TimeSpan.FromSeconds(10),
+            KeepAlivePingTimeout = TimeSpan.FromSeconds(5),
+            KeepAlivePingPolicy = HttpKeepAlivePingPolicy.Always,
+            EnableMultipleHttp2Connections = true
+        };
+
         _channel = GrpcChannel.ForAddress(_options.ConnectionString, new GrpcChannelOptions
         {
-            HttpHandler = new SocketsHttpHandler
-            {
-                // TODO: move to settings
-                KeepAlivePingDelay = TimeSpan.FromSeconds(5),
-                KeepAlivePingTimeout = TimeSpan.FromSeconds(3),
-                EnableMultipleHttp2Connections = true
-            }
+            HttpHandler = handler,
+            InitialReconnectBackoff = TimeSpan.FromMilliseconds(500),
+            MaxReconnectBackoff = TimeSpan.FromSeconds(2),
         });
 
         var interceptor = new AmpConnectionInterceptor(_options.Host);
@@ -68,7 +72,7 @@ public class AmpConnection : IDisposable
             SnapcastPort = _options.SnapcastPort,
         };
 
-        var response = await _client.HandshakeAsync(request, deadline: DateTime.UtcNow + CallTimeout, cancellationToken: ct);
+        var response = await _client.HandshakeAsync(request, deadline: Deadline, cancellationToken: ct);
 
         if (!response.Success)
             throw new MaestroException(ErrorCode.AMP_Unexpected, new { amp = _options.Host, message = response.Error });
@@ -82,11 +86,11 @@ public class AmpConnection : IDisposable
         {
             try
             {
+                await _channel.ConnectAsync(ct);
+
                 await HandshakeAsync(ct);
 
-                var request = new MonitorStateRequest();
-
-                using var call = _client.MonitorState(request, cancellationToken: ct);
+                using var call = _client.MonitorState(new MonitorStateRequest(), cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
                     var state = new AmpState
@@ -103,12 +107,12 @@ public class AmpConnection : IDisposable
 
             StateChanged?.Invoke(new AmpState { IsOnline = false });
 
-            try { await Task.Delay(ReconnectDelay, ct); }
+            try { await Task.Delay(TimeSpan.FromMicroseconds(500), ct); }
             catch (OperationCanceledException) { return; }
         }
     }
 
-    public async Task SetVolumeAsync(uint volume)
+    public async Task SetVolumeAsync(uint volume, CancellationToken ct = default)
     {
         var request = new SetVolumeRequest()
         {
@@ -117,8 +121,8 @@ public class AmpConnection : IDisposable
 
         await _client.SetVolumeAsync(
             request,
-            deadline: DateTime.UtcNow + CallTimeout,
-            cancellationToken: _cancellation.Token
+            deadline: Deadline,
+            cancellationToken: ct
         );
     }
 
