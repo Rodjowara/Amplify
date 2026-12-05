@@ -20,7 +20,7 @@ Window {
     color: Theme.colors.background
 
     Component { id: nowPlayingPage; NowPlayingPage { backend: window.backend } }
-    Component { id: channelPage; ChannelPage {} }
+    Component { id: channelPage; ChannelPage { backend: window.backend } }
     Component { id: levelsPage; LevelsPage { backend: window.backend } }
     Component { id: equalizerPage; EqualizerPage {} }
 

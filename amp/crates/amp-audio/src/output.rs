@@ -18,12 +18,14 @@ pub fn start_output(slot: PlaybackSource, state: SharedState) -> Option<cpal::St
     let output_sample_rate = stream_config.sample_rate.0;
     let output_channels = stream_config.channels;
     let mut volume_percent = state.read().expect("state lock poisoned").volume_percent;
+    let mut muted = state.read().expect("state lock poisoned").muted;
     let stream = device
         .build_output_stream(
             &stream_config,
             move |data: &mut [f32], callback_info: &cpal::OutputCallbackInfo| {
                 if let Ok(state) = state.try_read() {
                     volume_percent = state.volume_percent;
+                    muted = state.muted;
                 }
                 if let Ok(mut guard) = slot.try_lock()
                     && let Some(client) = guard.as_mut()
@@ -34,7 +36,11 @@ pub fn start_output(slot: PlaybackSource, state: SharedState) -> Option<cpal::St
                         output_sample_rate,
                         output_channels,
                     );
-                    apply_volume(data, volume_percent);
+                    if muted {
+                        data.fill(0.0);
+                    } else {
+                        apply_volume(data, volume_percent);
+                    }
                     return;
                 }
                 data.fill(0.0);
