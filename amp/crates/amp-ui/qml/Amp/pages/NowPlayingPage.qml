@@ -40,7 +40,7 @@ Item {
         }
 
         Text {
-            text: backend.maestroConnected ? "Maestro" : qsTr("Not connected")
+            text: backend.maestroConnected ? "Maestro" : qsTr("Not paired")
             color: Theme.colors.text
             font.pixelSize: Theme.fontSize.normal
         }

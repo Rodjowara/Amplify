@@ -1,8 +1,11 @@
 import QtQuick
 import QtQuick.Layouts
 import Amplify
+import amp_ui
 
 Rectangle {
+    id: root
+    required property var backend
     color: Theme.colors.surface
     implicitHeight: Theme.size.compactControlHeight
 
@@ -20,5 +23,21 @@ Rectangle {
         }
 
         Item { Layout.fillWidth: true }
+
+        Text {
+            text: Greeter.message !== "" ? Greeter.message : qsTr("No network")
+            color: Theme.colors.textSubtle
+            font.pixelSize: Theme.fontSize.normal
+        }
+
+        AmplifyStatusDot {
+            online: root.backend.maestroConnected
+        }
+
+        Text {
+            text: root.backend.maestroConnected ? qsTr("Paired to: Maestro") : qsTr("Not paired")
+            color: Theme.colors.text
+            font.pixelSize: Theme.fontSize.normal
+        }
     }
 }

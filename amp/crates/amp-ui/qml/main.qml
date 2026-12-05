@@ -40,6 +40,7 @@ Window {
             Layout.fillHeight: true
 
             TopBar {
+                backend: window.backend
                 Layout.fillWidth: true
             }
 
