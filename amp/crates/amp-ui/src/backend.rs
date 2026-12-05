@@ -47,6 +47,7 @@ impl AmpBackend {
 impl AmpBackend {
     qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
     qproperty!("maestroConnected", Read = maestro_connected, Notify = state_changed);
+    qproperty!("muted", Read = muted, Write = set_muted, Notify = state_changed);
 
     fn volume_percent(&self) -> u8 {
         self.state.read().expect("state lock poisoned").volume_percent
@@ -60,6 +61,14 @@ impl AmpBackend {
 
     fn maestro_connected(&self) -> bool {
         self.state.read().expect("state lock poisoned").maestro_connected
+    }
+
+    fn muted(&self) -> bool {
+        self.state.read().expect("state lock poisoned").muted
+    }
+
+    fn set_muted(&mut self, muted: bool) {
+        self.state.write().expect("state lock poisoned").set_muted(muted);
     }
 
     #[qsignal]

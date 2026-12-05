@@ -12,6 +12,7 @@ const DEFAULT_VOLUME_PERCENT: u8 = 50;
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_percent: u8,
+    pub muted: bool,
     pub maestro_connected: bool,
     pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
 }
@@ -33,6 +34,13 @@ impl AmpState {
         }
     }
 
+    pub fn set_muted(&mut self, muted: bool) {
+        if self.muted != muted {
+            self.muted = muted;
+            self.notify_listeners();
+        }
+    }
+
     fn notify_listeners(&self) {
         for notify_listener in &self.change_listeners {
             notify_listener();
@@ -42,8 +50,30 @@ impl AmpState {
 
 impl Default for AmpState {
     fn default() -> Self {
-        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, maestro_connected: false, change_listeners: Vec::new() }
+        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, muted: false, maestro_connected: false, change_listeners: Vec::new() }
     }
 }
 
 pub type SharedState = Arc<RwLock<AmpState>>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn set_muted_notifies_listeners_only_when_it_changes() {
+        let notifications = Arc::new(AtomicUsize::new(0));
+        let counter = notifications.clone();
+        let mut state = AmpState::default();
+        state.change_listeners.push(Box::new(move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        }));
+
+        state.set_muted(true);
+        state.set_muted(true);
+
+        assert!(state.muted);
+        assert_eq!(notifications.load(Ordering::SeqCst), 1);
+    }
+}

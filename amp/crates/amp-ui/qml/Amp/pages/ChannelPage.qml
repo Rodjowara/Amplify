@@ -2,6 +2,10 @@ import QtQuick
 import Amplify
 
 Item {
+    id: root
+
+    required property var backend
+
     Column {
         anchors.centerIn: parent
         spacing: Theme.spacing.large
@@ -31,6 +35,8 @@ Item {
 
             AmplifyCheckBox {
                 text: qsTr("Mute")
+                checked: root.backend.muted
+                onToggled: root.backend.muted = checked
             }
 
             AmplifyCheckBox {
