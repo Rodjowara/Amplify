@@ -5,3 +5,4 @@ NowPlayingPage 1.0 pages/NowPlayingPage.qml
 ChannelPage 1.0 pages/ChannelPage.qml
 LevelsPage 1.0 pages/LevelsPage.qml
 EqualizerPage 1.0 pages/EqualizerPage.qml
+TopBar 1.0 TopBar.qml
