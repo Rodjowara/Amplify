@@ -10,6 +10,7 @@ Item {
 
     required property var search
     required property var playlist
+    required property var playback
 
     ColumnLayout {
         anchors.fill: parent
@@ -78,6 +79,17 @@ Item {
                     color: Theme.colors.textSubtle
                     sourceSize.width: Theme.size.icon
                     sourceSize.height: Theme.size.icon
+                }
+
+                AmplifyButton {
+                    variant: AmplifyButton.Variant.Ghost
+                    display: AbstractButton.IconOnly
+                    text: qsTr("Play")
+                    onClicked: root.playback.playTrack(track.item)
+                    icon.source: Icons.play
+                    implicitWidth: Theme.size.compactControlHeight
+                    implicitHeight: Theme.size.compactControlHeight
+                    radius: Theme.radius.small
                 }
 
                 AmplifyButton {

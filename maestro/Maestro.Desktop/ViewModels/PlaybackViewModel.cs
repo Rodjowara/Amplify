@@ -2,13 +2,13 @@ using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
 using Maestro.Core.Errors;
 using Maestro.Core.Services.Playback;
+using Maestro.Desktop.Models;
 using Qt.Quick;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace Maestro.Desktop.ViewModels;
 
-/// <summary>Debug UI for testing playback: play a local file path through the injected source.</summary>
 [QmlElement]
 public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged
 {
@@ -16,10 +16,14 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged
 
     private readonly IPlaybackSource _source = GetRequiredService<LocalFileSource>();
     private readonly ErrorReporter _errors = GetRequiredService<ErrorReporter>();
+    private readonly ITrackManager _trackManager = GetRequiredService<ITrackManager>();
 
-    public string TrackPath { get; set; } = "";
+    private string? _currentTrackId;
 
-    private string _loadedPath = "";
+    public PlaybackViewModel()
+    {
+        _source.TrackFinished += OnTrackFinished;
+    }
 
     private string _trackTitle = "";
     /// <summary>Title of the current track, shown in the playback dock.</summary>
@@ -48,15 +52,26 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged
         }
     }
 
-    /// <summary>Called from QML. Starts playback without blocking the UI thread.</summary>
-    public void Play(string path) => _errors.Run(async () =>
+    public void PlayTrack(TrackItem item) => _errors.Run(() => PlayAsync(item.Track));
+
+    private async Task PlayAsync(Track track)
     {
-        var trimmedPath = path.Trim();
-        var track = Track.FromFile(trimmedPath);
         await _source.PlayAsync(track);
-        _loadedPath = trimmedPath;
+        _currentTrackId = track.Id;
         TrackTitle = track.Title;
         Playing = true;
+    }
+
+    private void OnTrackFinished() => _errors.Run(async () =>
+    {
+        Playing = false;
+        if (_currentTrackId is null)
+            return;
+        var next = await _trackManager.GetNextAsync(_currentTrackId);
+        if (next is null)
+            _currentTrackId = null;
+        else
+            await PlayAsync(next);
     });
 
     public void TogglePlaying()
@@ -71,15 +86,19 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged
             return;
         }
 
-        var path = TrackPath.Trim();
-        if (path != "" && path != _loadedPath)
-            Play(path);
-        else if (_loadedPath != "")
-            _errors.Run(async () =>
+        _errors.Run(async () =>
+        {
+            if (_currentTrackId is not null)
             {
                 await _source.ResumeAsync();
                 Playing = true;
-            });
+                return;
+            }
+
+            var tracks = await _trackManager.GetListAsync();
+            if (tracks.Count > 0)
+                await PlayAsync(tracks[0]);
+        });
     }
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)

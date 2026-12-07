@@ -80,12 +80,13 @@ ApplicationWindow {
                 PlaylistPage {
                     search: searchModel
                     playlist: playlist
+                    playback: playback
                 }
                 SettingsPage { spotify: spotify }
                 AmpPage { amp: nav.selectedAmp }
                 DebugPage {
                     spotify: spotify
-                    playback: playback
+                    playlist: playlist
                 }
             }
         }
