@@ -7,6 +7,7 @@ Item {
         spacing: Theme.spacing.large
 
         Row {
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: Theme.spacing.small
 
             AmplifyButton {
@@ -27,6 +28,34 @@ Item {
         }
 
         Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: Theme.spacing.small
+
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                rightPadding: Theme.spacing.small
+                text: qsTr("Phase")
+                color: Theme.colors.textSubtle
+                font.pixelSize: Theme.fontSize.small
+                font.capitalization: Font.AllUppercase
+            }
+
+            AmplifyButton {
+                text: "0°"
+                checkable: true
+                autoExclusive: true
+                checked: true
+            }
+
+            AmplifyButton {
+                text: "180°"
+                checkable: true
+                autoExclusive: true
+            }
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
             spacing: Theme.spacing.large
 
             AmplifyCheckBox {
