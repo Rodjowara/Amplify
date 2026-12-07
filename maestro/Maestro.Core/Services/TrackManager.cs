@@ -41,6 +41,16 @@ public class TrackManager : ITrackManager
         return Task.CompletedTask;
     }
 
+    public Task<Track?> GetNextAsync(string currentId)
+    {
+        var currentIndex = _tracks.FindIndex(x => x.Id == currentId);
+        var nextIndex = currentIndex + 1;
+        if (currentIndex < 0 || nextIndex >= _tracks.Count)
+            return Task.FromResult<Track?>(null);
+
+        return Task.FromResult<Track?>(_tracks[nextIndex]);
+    }
+
     internal void ValidateTrack(Track track)
     {
         if (_tracks.Any(x => x.Id == track.Id))

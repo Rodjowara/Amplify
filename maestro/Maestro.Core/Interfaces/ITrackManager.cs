@@ -10,4 +10,5 @@ public interface ITrackManager
     Task<List<Track>> GetListAsync();
     Task AddAsync(Track track);
     Task RemoveAsync(string id);
+    Task<Track?> GetNextAsync(string currentId);
 }

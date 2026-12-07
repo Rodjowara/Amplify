@@ -25,4 +25,32 @@ public class TrackManagerTests
         Assert.Equal(ErrorCode.TRACK_AlreadyAdded, exception.Code);
         Assert.Single(_added);
     }
+
+    [Fact]
+    public async Task GetNextAsync_ReturnsTrackAfterCurrent()
+    {
+        var first = new Track("first", "First", new Uri("spotify:track:1"));
+        var second = new Track("second", "Second", new Uri("spotify:track:2"));
+        await _manager.AddAsync(first);
+        await _manager.AddAsync(second);
+
+        Assert.Equal(second, await _manager.GetNextAsync(first.Id));
+    }
+
+    [Fact]
+    public async Task GetNextAsync_LastTrack_ReturnsNull()
+    {
+        var track = new Track("id", "title", new Uri("spotify:track:123"));
+        await _manager.AddAsync(track);
+
+        Assert.Null(await _manager.GetNextAsync(track.Id));
+    }
+
+    [Fact]
+    public async Task GetNextAsync_UnknownTrack_ReturnsNull()
+    {
+        await _manager.AddAsync(new Track("id", "title", new Uri("spotify:track:123")));
+
+        Assert.Null(await _manager.GetNextAsync("unknown"));
+    }
 }
