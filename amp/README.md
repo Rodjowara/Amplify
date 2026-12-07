@@ -147,7 +147,15 @@ ssh [username]@raspberrypi.local
 chmod +x ~/amp-app
 LD_LIBRARY_PATH=/opt/qt6/lib QT_QPA_PLATFORM=offscreen ~/amp-app 2>&1 | tee ~/amp.log
 ```
+If you have the screen connected, the run command is slightly different:
+```bash
+LD_LIBRARY_PATH=/opt/qt6/lib QT_QPA_PLATFORM=eglfs ~/amp-app 2>&1 | tee ~/amp.log
+```
 
+If audio does not play, select the HDMI output in System Options -> Audio after running the following command:
+```bash
+sudo raspi-config
+```
 ## Linux setup
 
 Needs Rust 1.88+, g++ and **Qt 6.12+**.
