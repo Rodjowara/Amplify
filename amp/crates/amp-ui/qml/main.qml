@@ -19,13 +19,19 @@ Window {
     title: qsTr("Amp")
     color: Theme.colors.background
 
+    readonly property bool portraitDisplay: height > width
+    readonly property int portraitRotation: 270
+
     Component { id: nowPlayingPage; NowPlayingPage { backend: window.backend } }
     Component { id: channelPage; ChannelPage {} }
     Component { id: levelsPage; LevelsPage { backend: window.backend } }
     Component { id: equalizerPage; EqualizerPage {} }
 
     RowLayout {
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: window.portraitDisplay ? window.height : window.width
+        height: window.portraitDisplay ? window.width : window.height
+        rotation: window.portraitDisplay ? window.portraitRotation : 0
         spacing: 0
 
         Sidebar {
