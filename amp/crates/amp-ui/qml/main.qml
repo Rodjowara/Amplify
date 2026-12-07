@@ -34,17 +34,28 @@ Window {
             Layout.fillHeight: true
         }
 
-        StackLayout {
-            currentIndex: sidebar.currentIndex
+        ColumnLayout {
+            spacing: 0
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            Repeater {
-                model: window.pages
+            TopBar {
+                backend: window.backend
+                Layout.fillWidth: true
+            }
 
-                Loader {
-                    required property var modelData
-                    sourceComponent: modelData.page
+            StackLayout {
+                currentIndex: sidebar.currentIndex
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                Repeater {
+                    model: window.pages
+
+                    Loader {
+                        required property var modelData
+                        sourceComponent: modelData.page
+                    }
                 }
             }
         }
