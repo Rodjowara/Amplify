@@ -20,6 +20,8 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
     private TimeSpan _startOffset;
     private readonly Stopwatch _sinceStart = new();
 
+    public event Action? TrackFinished;
+
     public async Task PlayAsync(Track track, CancellationToken ct = default)
     {
         if (!track.Location.IsFile)
@@ -147,6 +149,8 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
 
     private async Task PumpAsync(Process ffmpeg, CancellationToken ct)
     {
+        var finished = false;
+        using (tcp)
         using (ffmpeg)
         {
             try
@@ -167,5 +171,8 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
                     ffmpeg.Kill(entireProcessTree: true);
             }
         }
+
+        if (finished)
+            TrackFinished?.Invoke();
     }
 }
