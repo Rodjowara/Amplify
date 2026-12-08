@@ -1,11 +1,9 @@
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-
+use amp_core::state::SharedState;
 use std::sync::{Arc, Mutex};
 
-use amp_core::state::SharedState;
-
-use crate::dsp::volume::apply_volume;
 use crate::snapcast::SnapcastConnection;
+use crate::dsp;
 
 pub type PlaybackSource = Arc<Mutex<Option<SnapcastConnection>>>;
 
@@ -17,15 +15,13 @@ pub fn start_output(slot: PlaybackSource, state: SharedState) -> Option<cpal::St
     let stream_config: cpal::StreamConfig = config.into();
     let output_sample_rate = stream_config.sample_rate.0;
     let output_channels = stream_config.channels;
-    let mut volume_percent = state.read().expect("state lock poisoned").volume_percent;
-    let mut muted = state.read().expect("state lock poisoned").muted;
+    let mut chain = dsp::Chain::new(output_sample_rate, usize::from(output_channels));
     let stream = device
         .build_output_stream(
             &stream_config,
             move |data: &mut [f32], callback_info: &cpal::OutputCallbackInfo| {
-                if let Ok(state) = state.try_read() {
-                    volume_percent = state.volume_percent;
-                    muted = state.muted;
+                if let Ok(current) = state.try_read() {
+                    chain.apply(&current);
                 }
                 if let Ok(mut guard) = slot.try_lock()
                     && let Some(client) = guard.as_mut()
@@ -36,14 +32,12 @@ pub fn start_output(slot: PlaybackSource, state: SharedState) -> Option<cpal::St
                         output_sample_rate,
                         output_channels,
                     );
-                    if muted {
-                        data.fill(0.0);
-                    } else {
-                        apply_volume(data, volume_percent);
-                    }
-                    return;
+                    //return;
                 }
-                data.fill(0.0);
+                else{
+                    data.fill(0.0);
+                }
+                chain.process(data);
             },
             |err| eprintln!("[Audio] cpal stream error: {err}"),
             None,

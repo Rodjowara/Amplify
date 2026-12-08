@@ -9,9 +9,14 @@ pub struct SnapserverAddress {
 pub const MAX_VOLUME_PERCENT: u8 = 100;
 const DEFAULT_VOLUME_PERCENT: u8 = 50;
 
+pub const MAX_GAIN_TENTHS_DB: i16 = 120;
+pub const MIN_GAIN_TENTHS_DB: i16 = -120;
+const DEFAULT_GAIN_TENTHS_DB: i16 = 0;
+
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_percent: u8,
+    pub gain_tenths_db: i16,
     pub muted: bool,
     pub maestro_connected: bool,
     pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
@@ -23,6 +28,17 @@ impl AmpState {
             .ok()
             .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
             .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_gain_tenths_db(&mut self, gain_tenths_db: i32) -> Result<(), String> {
+        self.gain_tenths_db = i16::try_from(gain_tenths_db)
+            .ok()
+            .filter(|gain| (MIN_GAIN_TENTHS_DB..=MAX_GAIN_TENTHS_DB).contains(gain))
+            .ok_or_else(|| {
+                format!("gain must be between {MIN_GAIN_TENTHS_DB} and {MAX_GAIN_TENTHS_DB} tenths of a dB")
+            })?;
         self.notify_listeners();
         Ok(())
     }
@@ -50,7 +66,7 @@ impl AmpState {
 
 impl Default for AmpState {
     fn default() -> Self {
-        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, muted: false, maestro_connected: false, change_listeners: Vec::new() }
+        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, gain_tenths_db: DEFAULT_GAIN_TENTHS_DB, muted: false, maestro_connected: false, change_listeners: Vec::new() }
     }
 }
 
@@ -75,5 +91,15 @@ mod tests {
 
         assert!(state.muted);
         assert_eq!(notifications.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn set_gain_tenths_db_accepts_the_range_and_rejects_values_outside_it() {
+        let mut state = AmpState::default();
+
+        assert!(state.set_gain_tenths_db(i32::from(MAX_GAIN_TENTHS_DB) + 1).is_err());
+        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB) - 1).is_err());
+        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB)).is_ok());
+        assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
     }
 }

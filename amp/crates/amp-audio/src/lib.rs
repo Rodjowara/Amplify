@@ -1,5 +1,3 @@
-mod dsp {
-    pub mod volume;
-}
+pub mod dsp;
 pub mod snapcast;
 pub mod output;
