@@ -13,7 +13,6 @@ pub(crate) struct Chain {
     gain: Gain,
     delay: delay::Delay,
     applied_gain_tenths_db: i16,
-    applied_phase: bool,
     volume_percent: u8,
     volume_maestro: u8,
     muted: bool,
