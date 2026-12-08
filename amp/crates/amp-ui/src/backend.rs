@@ -46,6 +46,7 @@ impl AmpBackend {
 #[qobject(NoQmlElement)]
 impl AmpBackend {
     qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
+    qproperty!("gainTenthsDb", Read = gain_tenths_db, Write = set_gain_tenths_db, Notify = state_changed);
     qproperty!("maestroConnected", Read = maestro_connected, Notify = state_changed);
     qproperty!("muted", Read = muted, Write = set_muted, Notify = state_changed);
 
@@ -56,6 +57,16 @@ impl AmpBackend {
     fn set_volume_percent(&mut self, volume_percent: u8) {
         if let Err(e) = self.state.write().expect("state lock poisoned").set_volume(volume_percent.into()) {
             eprintln!("failed to set volume: {e}");
+        }
+    }
+
+    fn gain_tenths_db(&self) -> i32 {
+        self.state.read().expect("state lock poisoned").gain_tenths_db.into()
+    }
+    
+    fn set_gain_tenths_db(&mut self, gain_tenths_db: i32) {
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_gain_tenths_db(gain_tenths_db) {
+            eprintln!("failed to set gain: {e}");
         }
     }
 
