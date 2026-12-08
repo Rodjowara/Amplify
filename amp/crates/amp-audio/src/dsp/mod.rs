@@ -1,4 +1,5 @@
 mod gain;
+mod delay;
 
 use amp_core::state::{AmpState, MAX_VOLUME_PERCENT};
 use gain::Gain;
@@ -10,17 +11,27 @@ pub mod volume;
 
 pub(crate) struct Chain {
     gain: Gain,
+    delay: delay::Delay,
     applied_gain_tenths_db: i16,
-    volume_percent: u8
+    applied_delay_msec: u32,
+    applied_phase: bool,
+    volume_percent: u8,
+    volume_maestro: u8
 }
 
 impl Chain {
     pub(crate) fn new(sample_rate: u32, channels: usize) -> Self {
         Self {
             gain: Gain::new(sample_rate, channels),
+            delay: delay::Delay::new(sample_rate, channels),
+            //phase
+            //crossover
+            //eq
             applied_gain_tenths_db: INITIAL_GAIN_TENTHS_DB,
             volume_percent: MAX_VOLUME_PERCENT,
-            
+            volume_maestro: MAX_VOLUME_PERCENT,
+            applied_delay_msec: 0,
+            applied_phase: false,
         }
     }
 
@@ -31,11 +42,18 @@ impl Chain {
         }
 
         self.volume_percent = state.volume_percent;
+        self.volume_maestro = state.volume_percent_maestro;
+        self.applied_delay_msec = state.delay_msec;
+        self.applied_phase = state.phase;
     }
 
     pub(crate) fn process(&mut self, samples: &mut [f32]) {
         self.gain.process(samples);
-        volume::apply_volume(samples, self.volume_percent);
+
+        self.delay.set_delay_ms(self.applied_delay_msec as f32);
+        self.delay.process(samples);
+
+        volume::apply_volume(samples, self.volume_percent, self.volume_maestro);
     }
 }
 

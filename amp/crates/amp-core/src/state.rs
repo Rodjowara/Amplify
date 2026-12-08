@@ -13,18 +13,34 @@ pub const MAX_GAIN_TENTHS_DB: i16 = 120;
 pub const MIN_GAIN_TENTHS_DB: i16 = -120;
 const DEFAULT_GAIN_TENTHS_DB: i16 = 0;
 
+pub const MIN_DELAY_MSEC: u32 = 0;
+pub const MAX_DELAY_MSEC: u32 = 30;
+const DEFAULT_DELAY_MSEC: u32 = 0;
+
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_percent: u8,
+    pub volume_percent_maestro: u8,
     pub gain_tenths_db: i16,
     pub muted: bool,
     pub maestro_connected: bool,
+    pub delay_msec: u32,
+    pub phase: bool,
     pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl AmpState {
     pub fn set_volume(&mut self, volume_percent: u32) -> Result<(), String> {
         self.volume_percent = u8::try_from(volume_percent)
+            .ok()
+            .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
+            .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_volume_maestro(&mut self, volume_percent: u32) -> Result<(), String> {
+        self.volume_percent_maestro = u8::try_from(volume_percent)
             .ok()
             .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
             .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
@@ -41,6 +57,22 @@ impl AmpState {
             })?;
         self.notify_listeners();
         Ok(())
+    }
+
+    pub fn set_delay_msec(&mut self, delay_msec: u32) -> Result<(), String> {
+        if !(MIN_DELAY_MSEC..=MAX_DELAY_MSEC).contains(&delay_msec) {
+            return Err(format!("delay must be between {MIN_DELAY_MSEC} and {MAX_DELAY_MSEC} milliseconds"));
+        }
+        self.delay_msec = delay_msec;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_phase(&mut self, phase: bool) {
+        if self.phase != phase {
+            self.phase = phase;
+            self.notify_listeners();
+        }
     }
 
     pub fn set_maestro_connected(&mut self, connected: bool) {
@@ -66,7 +98,16 @@ impl AmpState {
 
 impl Default for AmpState {
     fn default() -> Self {
-        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, gain_tenths_db: DEFAULT_GAIN_TENTHS_DB, muted: false, maestro_connected: false, change_listeners: Vec::new() }
+        Self { snapserver: None, 
+            volume_percent_maestro: DEFAULT_VOLUME_PERCENT, 
+            volume_percent: DEFAULT_VOLUME_PERCENT, 
+            gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
+            phase: false, 
+            muted: false,
+            maestro_connected: false, 
+            delay_msec: DEFAULT_DELAY_MSEC, 
+            change_listeners: Vec::new() 
+        }
     }
 }
 
