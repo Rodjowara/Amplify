@@ -1,5 +1,5 @@
 use amp_core::state::SharedState;
-use qtbridge::{QmlObject, qobject, qproperty};
+use qtbridge::{QmlObject, qobject};
 use std::cell::RefCell;
 use std::net::UdpSocket;
 use std::rc::Rc;
@@ -72,11 +72,16 @@ impl AmpBackend {
         }
     }
 
-    fn delay_msec(&self) -> u32 {
-        self.state.read().expect("state lock poisoned").delay_msec
+    fn delay_msec(&self) -> f64 {
+        f64::from(self.state.read().expect("state lock poisoned").delay_msec) / 1000.0
     }
 
-    fn set_delay_msec(&mut self, delay_msec: u32) {
+    fn set_delay_msec(&mut self, delay_msec: f64) {
+        if !delay_msec.is_finite() || delay_msec < 0.0 {
+            eprintln!("failed to set delay: {delay_msec} is not a valid delay");
+            return;
+        }
+        let delay_msec = (delay_msec * 1000.0).round() as u32;
         if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_msec(delay_msec) {
             eprintln!("failed to set delay: {e}");
         }
