@@ -154,4 +154,3 @@ mod tests {
         assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB)).is_ok());
         assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
     }
-}
