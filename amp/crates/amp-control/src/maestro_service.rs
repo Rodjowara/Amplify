@@ -121,7 +121,7 @@ impl AmpService for MaestroService {
         self.state
             .write()
             .expect("state lock poisoned")
-            .set_volume(request.into_inner().volume)
+            .set_volume_maestro(request.into_inner().volume)
             .map_err(Status::invalid_argument)?;
 
         Ok(Response::new(SetVolumeResponse {}))
