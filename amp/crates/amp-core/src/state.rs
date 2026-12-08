@@ -14,8 +14,13 @@ pub const MIN_GAIN_TENTHS_DB: i16 = -120;
 const DEFAULT_GAIN_TENTHS_DB: i16 = 0;
 
 pub const MIN_DELAY_MSEC: u32 = 0;
-pub const MAX_DELAY_MSEC: u32 = 30;
+pub const MAX_DELAY_MSEC: u32 = 30_000;
 const DEFAULT_DELAY_MSEC: u32 = 0;
+
+pub const EQ_BAND_COUNT: usize = 10;
+pub const MIN_EQ_GAIN_TENTHS_DB: i16 = -120;
+pub const MAX_EQ_GAIN_TENTHS_DB: i16 = 120;
+const DEFAULT_EQ_GAIN_TENTHS_DB: i16 = 0;
 
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
@@ -23,6 +28,7 @@ pub struct AmpState {
     pub volume_percent_maestro: u8,
     pub gain_tenths_db: i16,
     pub muted: bool,
+    pub eq_gains_tenths_db: [i16; EQ_BAND_COUNT],
     pub maestro_connected: bool,
     pub delay_msec: u32,
     pub phase: bool,
@@ -102,7 +108,8 @@ impl Default for AmpState {
             volume_percent_maestro: DEFAULT_VOLUME_PERCENT, 
             volume_percent: DEFAULT_VOLUME_PERCENT, 
             gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
-            phase: false, 
+            phase: false,
+            eq_gains_tenths_db: [DEFAULT_EQ_GAIN_TENTHS_DB; EQ_BAND_COUNT], 
             muted: false,
             maestro_connected: false, 
             delay_msec: DEFAULT_DELAY_MSEC, 
