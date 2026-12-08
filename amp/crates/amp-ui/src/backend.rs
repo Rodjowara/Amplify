@@ -1,5 +1,5 @@
 use amp_core::state::SharedState;
-use qtbridge::{QmlObject, qobject};
+use qtbridge::{QmlObject, qobject, qproperty};
 use std::cell::RefCell;
 use std::net::UdpSocket;
 use std::rc::Rc;
