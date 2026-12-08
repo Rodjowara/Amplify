@@ -1,6 +1,6 @@
 namespace Maestro.Core.Errors;
 
-public sealed class ErrorReporter
+public class ErrorReporter
 {
     public event Action<MaestroException>? Reported;
     public event Action<MaestroException>? ErrorPageRequested;

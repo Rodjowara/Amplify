@@ -144,3 +144,14 @@ mod tests {
         assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
     }
 }
+
+    #[test]
+    fn set_gain_tenths_db_accepts_the_range_and_rejects_values_outside_it() {
+        let mut state = AmpState::default();
+
+        assert!(state.set_gain_tenths_db(i32::from(MAX_GAIN_TENTHS_DB) + 1).is_err());
+        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB) - 1).is_err());
+        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB)).is_ok());
+        assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
+    }
+}

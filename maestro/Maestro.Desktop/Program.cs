@@ -1,15 +1,17 @@
-using Maestro.Core.Models;
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Services;
-using Maestro.Desktop;
-using Maestro.Desktop.ViewModels;
 using Maestro.Core.Services.Playback;
+using Maestro.Core.Services.Snapcast;
+using Maestro.Desktop.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Qt.Quick;
 
 // SERVICES
-var services = new ServiceCollection();
+var builder = Host.CreateApplicationBuilder(args);
+var services = builder.Services;
+
 services.AddSingleton<ErrorReporter>();
 
 services.AddSingleton<IAmpManager, AmpManager>();
@@ -17,17 +19,18 @@ services.AddSingleton<ITrackManager, TrackManager>();
 
 services.AddSingleton<LocalFileSource>();
 
-services.AddSingleton<SnapcastStreamOptions>();
-services.AddSingleton<SnapcastBootstrap>();
+services.AddSingleton<SnapcastOptions>();
+services.AddSingleton<SnapcastServer>();
+services.AddHostedService(provider => provider.GetRequiredService<SnapcastServer>());
 
 services.AddSingleton<SpotifyConnection>();
 services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
 //services.AddSingleton<ITrackSearch, DummyTrackSearch>();
 
-await using var provider = services.BuildServiceProvider();
-MaestroServices.ServiceProvider = provider;
+using var host = builder.Build();
+MaestroServices.ServiceProvider = host.Services;
 
-var errors = provider.GetRequiredService<ErrorReporter>();
+var errors = host.Services.GetRequiredService<ErrorReporter>();
 TaskScheduler.UnobservedTaskException += (_, args) =>
 {
     errors.ShowErrorPage(args.Exception);
@@ -36,17 +39,6 @@ TaskScheduler.UnobservedTaskException += (_, args) =>
 
 // QML
 Qml.LoadFromRootModule("Main");
-_ = StartSnapserverAsync();
+host.Start();
 Qml.WaitForExit();
-
-async Task StartSnapserverAsync()
-{
-    try
-    {
-        await provider.GetRequiredService<SnapcastBootstrap>().ExecuteAsync();
-    }
-    catch (Exception exception)
-    {
-        errors.ShowErrorPage(exception);
-    }
-}
+await host.StopAsync();
