@@ -11,8 +11,7 @@ pub mod volume;
 pub(crate) struct Chain {
     gain: Gain,
     applied_gain_tenths_db: i16,
-    volume_percent: u8,
-    muted: bool,
+    volume_percent: u8
 }
 
 impl Chain {
@@ -21,7 +20,7 @@ impl Chain {
             gain: Gain::new(sample_rate, channels),
             applied_gain_tenths_db: INITIAL_GAIN_TENTHS_DB,
             volume_percent: MAX_VOLUME_PERCENT,
-            muted: false,
+            
         }
     }
 
@@ -32,16 +31,11 @@ impl Chain {
         }
 
         self.volume_percent = state.volume_percent;
-        self.muted = state.muted;
     }
 
     pub(crate) fn process(&mut self, samples: &mut [f32]) {
         self.gain.process(samples);
-        if self.muted {
-            samples.fill(0.0);
-        } else {
-            volume::apply_volume(samples, self.volume_percent);
-        }
+        volume::apply_volume(samples, self.volume_percent);
     }
 }
 
@@ -60,8 +54,6 @@ mod tests {
     fn chain_applies_the_gain_stored_in_the_state() {
         let mut state = AmpState::default();
         state.set_gain_tenths_db(MINUS_TWELVE_DB_TENTHS).unwrap();
-        state.set_volume(MAX_VOLUME_PERCENT.into()).unwrap();
-
         let mut chain = Chain::new(SAMPLE_RATE, CHANNELS);
         let mut samples = vec![1.0; SETTLE_FRAMES * CHANNELS];
 
@@ -69,19 +61,5 @@ mod tests {
         chain.process(&mut samples);
 
         assert!((samples.last().unwrap() - MIN_GAIN_AMPLITUDE).abs() < TOLERANCE);
-    }
-
-    #[test]
-    fn chain_outputs_silence_when_muted() {
-        let mut state = AmpState::default();
-        state.set_muted(true);
-
-        let mut chain = Chain::new(SAMPLE_RATE, CHANNELS);
-        let mut samples = vec![1.0; SETTLE_FRAMES * CHANNELS];
-
-        chain.apply(&state);
-        chain.process(&mut samples);
-
-        assert!(samples.iter().all(|&sample| sample == 0.0));
     }
 }
