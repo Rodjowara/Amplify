@@ -54,6 +54,8 @@ mod tests {
     fn chain_applies_the_gain_stored_in_the_state() {
         let mut state = AmpState::default();
         state.set_gain_tenths_db(MINUS_TWELVE_DB_TENTHS).unwrap();
+        state.set_volume(MAX_VOLUME_PERCENT.into()).unwrap();
+
         let mut chain = Chain::new(SAMPLE_RATE, CHANNELS);
         let mut samples = vec![1.0; SETTLE_FRAMES * CHANNELS];
 
