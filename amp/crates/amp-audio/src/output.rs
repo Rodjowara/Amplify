@@ -1,7 +1,6 @@
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use amp_core::state::SharedState;
-use amp_core::state::SharedState;
 use std::sync::{Arc, Mutex};
 
 use crate::snapcast::SnapcastConnection;
@@ -34,9 +33,7 @@ pub fn start_output(slot: PlaybackSource, state: SharedState) -> Option<cpal::St
                         output_sample_rate,
                         output_channels,
                     );
-                    //return;
-                }
-                else{
+                } else {
                     data.fill(0.0);
                 }
                 chain.process(data);
