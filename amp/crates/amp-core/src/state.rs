@@ -23,7 +23,6 @@ pub struct AmpState {
     pub volume_percent_maestro: u8,
     pub gain_tenths_db: i16,
     pub muted: bool,
-    pub eq_gains_tenths_db: [i16; EQ_BAND_COUNT],
     pub maestro_connected: bool,
     pub delay_usec: u32,
     pub phase: bool,
