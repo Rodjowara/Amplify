@@ -32,9 +32,7 @@ pub fn start_output(slot: PlaybackSource, state: SharedState) -> Option<cpal::St
                         output_sample_rate,
                         output_channels,
                     );
-                    //return;
-                }
-                else{
+                } else {
                     data.fill(0.0);
                 }
                 chain.process(data);
