@@ -9,26 +9,58 @@ Item {
 
     required property var backend
 
-    readonly property int maxContentWidth: 480
+    readonly property int gridColumns: 2
+    readonly property int maxContentWidth: gridColumns * Theme.size.pageContentMaxWidth + (gridColumns - 1) * Theme.spacing.large
+    readonly property real minVolumeDb: -60
+    readonly property real maxVolumeDb: 0
+    readonly property real volumeStepDb: 0.3
+    readonly property int maxVolumePercent: 100
+
     readonly property var sliders: [
-        { label: qsTr("Delay"), from: 0, to: 50, value: 0, stepSize: 1, unit: " ms" },
-        { label: qsTr("Crossover"), from: 40, to: 250, value: 120, stepSize: 5, unit: " Hz" }
+        { label: qsTr("Gain"), from: -12, to: 12, value: 0, stepSize: 0.1, unit: " dB" },
+        { label: qsTr("Delay"), from: 0, to: 30, value: 0, stepSize: 0.02, unit: " ms" },
+        { label: qsTr("Crossover"), from: 40, to: 250, value: 120, stepSize: 1, fineStepSize: 0.1, unit: " Hz" }
     ]
 
-    ColumnLayout {
+    function percentToDb(percent: real): real {
+        return root.minVolumeDb + (percent / root.maxVolumePercent) * (root.maxVolumeDb - root.minVolumeDb)
+    }
+
+    function dbToPercent(db: real): int {
+        const normalized = (db - root.minVolumeDb) / (root.maxVolumeDb - root.minVolumeDb)
+        return Math.round(normalized * root.maxVolumePercent)
+    }
+
+    GridLayout {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.spacing.large, root.maxContentWidth)
-        spacing: Theme.spacing.large
+        columns: root.gridColumns
+        columnSpacing: Theme.spacing.large
+        rowSpacing: Theme.spacing.large
 
         AmpLabeledSlider {
-            label: qsTr("Volume / Gain")
-            from: 0
-            to: 100
-            value: root.backend.volumePercent
-            stepSize: 1
-            unit: "%"
+            id: volumeSlider
+
+            readonly property int backendVolumePercent: root.backend.volumePercent
+            property bool initialized: false
+
+            label: qsTr("Volume")
+            from: root.minVolumeDb
+            to: root.maxVolumeDb
+            stepSize: root.volumeStepDb
+            unit: " dB"
             Layout.fillWidth: true
-            onMoved: root.backend.volumePercent = Math.round(value)
+            Layout.preferredWidth: 1
+
+            Component.onCompleted: {
+                value = root.percentToDb(backendVolumePercent)
+                initialized = true
+            }
+            onBackendVolumePercentChanged: {
+                if (initialized && root.dbToPercent(value) !== backendVolumePercent)
+                    value = root.percentToDb(backendVolumePercent)
+            }
+            onMoved: root.backend.volumePercent = root.dbToPercent(value)
         }
 
         Repeater {
@@ -42,8 +74,10 @@ Item {
                 to: modelData.to
                 value: modelData.value
                 stepSize: modelData.stepSize
+                fineStepSize: modelData.fineStepSize ?? modelData.stepSize
                 unit: modelData.unit
                 Layout.fillWidth: true
+                Layout.preferredWidth: 1
             }
         }
     }

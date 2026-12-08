@@ -12,10 +12,33 @@ ColumnLayout {
     property alias stepSize: slider.stepSize
     readonly property alias horizontal: slider.horizontal
 
+    property real fineStepSize: stepSize
     property string label: ""
     property string unit: ""
 
+    readonly property real effectiveFineStep: fineStepSize > 0 ? fineStepSize : stepSize
+    readonly property int decimalPlaces: {
+        const fraction = effectiveFineStep.toString().split(".")[1]
+        return fraction ? fraction.length : 0
+    }
+    readonly property real roundedValue: Number(slider.value.toFixed(decimalPlaces)) + 0
+
     signal moved()
+
+    function stepBy(stepCount: int) {
+        if (root.effectiveFineStep <= 0) {
+            if (stepCount > 0)
+                slider.increase()
+            else
+                slider.decrease()
+        } else {
+            const stepsFromMin = Math.round((slider.value - slider.from) / root.effectiveFineStep) + stepCount
+            const unclamped = slider.from + stepsFromMin * root.effectiveFineStep
+            const clamped = Math.min(slider.to, Math.max(slider.from, unclamped))
+            slider.value = Number(clamped.toFixed(root.decimalPlaces))
+        }
+        root.moved()
+    }
 
     component StepButton: AmplifyButton {
         variant: AmplifyButton.Variant.Ghost
@@ -46,7 +69,7 @@ ColumnLayout {
         }
 
         Text {
-            text: Math.round(root.value) + root.unit
+            text: root.roundedValue.toFixed(root.decimalPlaces) + root.unit
             color: root.enabled ? Theme.colors.textMuted : Theme.colors.disabledText
             font.pixelSize: Theme.fontSize.small
             horizontalAlignment: Text.AlignHCenter
@@ -60,13 +83,10 @@ ColumnLayout {
 
         StepButton {
             text: "-"
-            enabled: slider.value > slider.from
+            enabled: root.roundedValue > slider.from
             Layout.row: root.horizontal ? 0 : 2
             Layout.column: 0
-            onClicked: {
-                slider.decrease()
-                root.moved()
-            }
+            onClicked: root.stepBy(-1)
         }
 
         AmplifySlider {
@@ -81,13 +101,10 @@ ColumnLayout {
 
         StepButton {
             text: "+"
-            enabled: slider.value < slider.to
+            enabled: root.roundedValue < slider.to
             Layout.row: 0
             Layout.column: root.horizontal ? 2 : 0
-            onClicked: {
-                slider.increase()
-                root.moved()
-            }
+            onClicked: root.stepBy(1)
         }
     }
 }
