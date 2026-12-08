@@ -23,7 +23,7 @@ Window {
     readonly property int portraitRotation: 270
 
     Component { id: nowPlayingPage; NowPlayingPage { backend: window.backend } }
-    Component { id: channelPage; ChannelPage {} }
+    Component { id: channelPage; ChannelPage { backend: window.backend } }
     Component { id: levelsPage; LevelsPage { backend: window.backend } }
     Component { id: equalizerPage; EqualizerPage {} }
 
