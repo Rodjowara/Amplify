@@ -1,6 +1,5 @@
 use amp_core::state::SharedState;
-use qtbridge::{QmlObject, qobject};
-use qtbridge::{QmlObject, qobject};
+use qtbridge::{QmlObject, qobject, qproperty};
 use std::cell::RefCell;
 use std::net::UdpSocket;
 use std::rc::Rc;
@@ -48,6 +47,8 @@ impl AmpBackend {
 impl AmpBackend {
     qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
     qproperty!("gainTenthsDb", Read = gain_tenths_db, Write = set_gain_tenths_db, Notify = state_changed);
+    qproperty!("delayMsec", Read = delay_msec, Write = set_delay_msec, Notify = state_changed);
+    qproperty!("phase", Read = phase, Write = set_phase, Notify = state_changed);
     qproperty!("maestroConnected", Read = maestro_connected, Notify = state_changed);
     qproperty!("muted", Read = muted, Write = set_muted, Notify = state_changed);
 
@@ -72,11 +73,11 @@ impl AmpBackend {
     }
 
     fn delay_msec(&self) -> u32 {
-        self.state.read().expect("state lock poisoned").delay_usec / 1_000
+        self.state.read().expect("state lock poisoned").delay_msec
     }
 
     fn set_delay_msec(&mut self, delay_msec: u32) {
-        if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_usec(delay_msec * 1_000) {
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_msec(delay_msec) {
             eprintln!("failed to set delay: {e}");
         }
     }
