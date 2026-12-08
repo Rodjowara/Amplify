@@ -1,4 +1,4 @@
-use amp_core::state::SharedState;
+use amp_core::state::{Channels, SharedState};
 use qtbridge::{QmlObject, qobject};
 use std::cell::RefCell;
 use std::net::UdpSocket;
@@ -41,6 +41,13 @@ impl AmpBackend {
             .push(Box::new(move || qt_thread.invoke_mut(Self::state_changed)));
         backend
     }
+
+    fn update_channels(&self, update: impl FnOnce(&mut Channels)) {
+        let mut state = self.state.write().expect("state lock poisoned");
+        let mut channels = state.channels;
+        update(&mut channels);
+        state.set_channels(channels);
+    }
 }
 
 #[qobject(NoQmlElement)]
@@ -48,6 +55,9 @@ impl AmpBackend {
     qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
     qproperty!("maestroConnected", Read = maestro_connected, Notify = state_changed);
     qproperty!("muted", Read = muted, Write = set_muted, Notify = state_changed);
+    qproperty!("leftChannel", Read = left_channel, Write = set_left_channel, Notify = state_changed);
+    qproperty!("rightChannel", Read = right_channel, Write = set_right_channel, Notify = state_changed);
+    qproperty!("wooferChannel", Read = woofer_channel, Write = set_woofer_channel, Notify = state_changed);
 
     fn volume_percent(&self) -> u8 {
         self.state.read().expect("state lock poisoned").volume_percent
@@ -69,6 +79,30 @@ impl AmpBackend {
 
     fn set_muted(&mut self, muted: bool) {
         self.state.write().expect("state lock poisoned").set_muted(muted);
+    }
+
+    fn left_channel(&self) -> bool {
+        self.state.read().expect("state lock poisoned").channels.left
+    }
+
+    fn set_left_channel(&mut self, left: bool) {
+        self.update_channels(|channels| channels.left = left);
+    }
+
+    fn right_channel(&self) -> bool {
+        self.state.read().expect("state lock poisoned").channels.right
+    }
+
+    fn set_right_channel(&mut self, right: bool) {
+        self.update_channels(|channels| channels.right = right);
+    }
+
+    fn woofer_channel(&self) -> bool {
+        self.state.read().expect("state lock poisoned").channels.woofer
+    }
+
+    fn set_woofer_channel(&mut self, woofer: bool) {
+        self.update_channels(|channels| channels.woofer = woofer);
     }
 
     #[qsignal]
