@@ -9,8 +9,10 @@ using System.Net.Sockets;
 
 namespace Maestro.Core.Tests.Services.Snapcast;
 
-public class SnapcastServerTests
+public class SnapcastServerTests : IAsyncLifetime
 {
+    private readonly SnapcastServer _server = CreateServer();
+
     private const int TimeoutMilliseconds = 5000;
     private const ushort RequestId = 9;
     private const long ClientSentMicroseconds = 1000000000;
@@ -24,14 +26,15 @@ public class SnapcastServerTests
     private const long MaxLagMicroseconds = 500000;
     private const int StallMilliseconds = 700;
 
+    public ValueTask InitializeAsync() => new(_server.StartAsync(TestContext.Current.CancellationToken));
 
+    public ValueTask DisposeAsync() => new(_server.StopAsync(CancellationToken.None));
 
     [Fact(Timeout = TimeoutMilliseconds)]
     public async Task Hello_RepliesWithServerSettingsAndCodecHeader()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = await CreateServerAsync(ct);
-        using var client = await ConnectAsync(server, ct);
+        using var client = await ConnectAsync(ct);
         var network = client.GetStream();
 
         await network.WriteAsync(CreateHelloHeader(RequestId), ct);
@@ -48,8 +51,7 @@ public class SnapcastServerTests
     public async Task TimeRequest_RepliesWithLatency()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = await CreateServerAsync(ct);
-        using var client = await ConnectAsync(server, ct);
+        using var client = await ConnectAsync(ct);
         var network = client.GetStream();
 
         var request = new TimeMessage { Id = RequestId };
@@ -67,9 +69,8 @@ public class SnapcastServerTests
     public async Task SendAsync_OnlyReadyClients_ReceiveChunk()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = await CreateServerAsync(ct);
-        using var ready = await ConnectAsync(server, ct);
-        using var notReady = await ConnectAsync(server, ct);
+        using var ready = await ConnectAsync(ct);
+        using var notReady = await ConnectAsync(ct);
         var readyNetwork = ready.GetStream();
 
         await readyNetwork.WriteAsync(CreateHelloHeader(RequestId), ct);
@@ -79,7 +80,7 @@ public class SnapcastServerTests
         await ReadMessageAsync(readyNetwork, ct);
 
         var pcm = Enumerable.Range(0, ChunkBytes).Select(x => (byte)x).ToArray();
-        await server.SendAsync(new MemoryStream(pcm), ct);
+        await _server.SendAsync(new MemoryStream(pcm), ct);
 
         var (chunk, payload) = await ReadMessageAsync(readyNetwork, ct);
         await Task.Delay(NotReadyWaitMilliseconds, ct);
@@ -93,12 +94,11 @@ public class SnapcastServerTests
     public async Task SendAsync_PacesChunks_OnServerClock()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = await CreateServerAsync(ct);
-        using var client = await ConnectReadyAsync(server, ct);
+        using var client = await ConnectReadyAsync(ct);
         var network = client.GetStream();
 
         var stopwatch = Stopwatch.StartNew();
-        await server.SendAsync(new MemoryStream(new byte[ChunkBytes * PacedChunkCount]), ct);
+        await _server.SendAsync(new MemoryStream(new byte[ChunkBytes * PacedChunkCount]), ct);
         stopwatch.Stop();
 
         var timestamps = new List<long>();
@@ -116,13 +116,12 @@ public class SnapcastServerTests
     public async Task SendAsync_AfterStall_ResetsTimestampToNow()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = await CreateServerAsync(ct);
-        using var client = await ConnectReadyAsync(server, ct);
+        using var client = await ConnectReadyAsync(ct);
         var network = client.GetStream();
 
         using var writer = new AnonymousPipeServerStream(PipeDirection.Out);
         using var reader = new AnonymousPipeClientStream(PipeDirection.In, writer.ClientSafePipeHandle);
-        var sending = Task.Run(() => server.SendAsync(reader, ct), ct);
+        var sending = Task.Run(() => _server.SendAsync(reader, ct), ct);
 
         await writer.WriteAsync(new byte[ChunkBytes], ct);
         await Task.Delay(StallMilliseconds, ct);
@@ -140,12 +139,11 @@ public class SnapcastServerTests
     public async Task Flush_OnlyReadyClients_ReceiveCodecHeader()
     {
         var ct = TestContext.Current.CancellationToken;
-        using var server = await CreateServerAsync(ct);
-        using var ready = await ConnectReadyAsync(server, ct);
-        using var notReady = await ConnectAsync(server, ct);
+        using var ready = await ConnectReadyAsync(ct);
+        using var notReady = await ConnectAsync(ct);
         var readyNetwork = ready.GetStream();
 
-        server.Flush();
+        _server.Flush();
 
         var (header, _) = await ReadMessageAsync(readyNetwork, ct);
         await Task.Delay(NotReadyWaitMilliseconds, ct);
@@ -154,28 +152,25 @@ public class SnapcastServerTests
         Assert.Equal(0, notReady.Available);
     }
 
-    private static async Task<SnapcastServer> CreateServerAsync(CancellationToken ct)
+    private static SnapcastServer CreateServer()
     {
         var mocker = new AutoMocker();
         mocker.Use(new SnapcastOptions { Port = 0 });
 
-        var server = mocker.CreateInstance<SnapcastServer>();
-        await server.StartAsync(ct);
-
-        return server;
+        return mocker.CreateInstance<SnapcastServer>();
     }
 
-    private static async Task<TcpClient> ConnectAsync(SnapcastServer server, CancellationToken ct)
+    private async Task<TcpClient> ConnectAsync(CancellationToken ct)
     {
         var client = new TcpClient();
-        await client.ConnectAsync(IPAddress.Loopback, server.Port, ct);
+        await client.ConnectAsync(IPAddress.Loopback, _server.Port, ct);
 
         return client;
     }
 
-    private static async Task<TcpClient> ConnectReadyAsync(SnapcastServer server, CancellationToken ct)
+    private async Task<TcpClient> ConnectReadyAsync(CancellationToken ct)
     {
-        var client = await ConnectAsync(server, ct);
+        var client = await ConnectAsync(ct);
         var network = client.GetStream();
 
         await network.WriteAsync(CreateHelloHeader(RequestId), ct);
