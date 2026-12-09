@@ -48,7 +48,9 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
         {
             if (_playback is null)
                 return;
-            _startOffset += _sinceStart.Elapsed;
+            var played = _sinceStart.Elapsed - TimeSpan.FromMilliseconds(stream.BufferMilliseconds);
+            if (played > TimeSpan.Zero)
+                _startOffset += played;
             await StopCoreAsync();
         }
         finally
@@ -103,10 +105,13 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
 
     private async Task StopCoreAsync()
     {
-        _playback?.Cancel();
-        await _pump; // PumpAsync never throws, so this just waits for cleanup.
-        _playback?.Dispose();
+        if (_playback is null)
+            return;
+        _playback.Cancel();
+        await _pump;
+        _playback.Dispose();
         _playback = null;
+        server.Flush();
     }
 
     /// <summary>Starts ffmpeg so that it writes the decoded file, from <paramref name="startOffset"/> on, to stdout as raw PCM in the stream's format.</summary>

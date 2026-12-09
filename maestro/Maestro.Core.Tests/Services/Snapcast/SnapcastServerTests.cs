@@ -136,6 +136,24 @@ public class SnapcastServerTests
         Assert.True(ReadTimestamp(second) - ReadTimestamp(first) > MaxLagMicroseconds);
     }
 
+    [Fact(Timeout = TimeoutMilliseconds)]
+    public async Task Flush_OnlyReadyClients_ReceiveCodecHeader()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var server = await CreateServerAsync(ct);
+        using var ready = await ConnectReadyAsync(server, ct);
+        using var notReady = await ConnectAsync(server, ct);
+        var readyNetwork = ready.GetStream();
+
+        server.Flush();
+
+        var (header, _) = await ReadMessageAsync(readyNetwork, ct);
+        await Task.Delay(NotReadyWaitMilliseconds, ct);
+
+        Assert.Equal(MessageType.CodecHeader, header.Type);
+        Assert.Equal(0, notReady.Available);
+    }
+
     private static async Task<SnapcastServer> CreateServerAsync(CancellationToken ct)
     {
         var mocker = new AutoMocker();
