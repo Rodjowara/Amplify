@@ -17,17 +17,22 @@ Item {
             AmplifyButton {
                 text: qsTr("Left")
                 checkable: true
-                checked: true
+                checked: root.backend.leftChannel
+                onToggled: root.backend.leftChannel = checked
             }
 
             AmplifyButton {
                 text: qsTr("Right")
                 checkable: true
+                checked: root.backend.rightChannel
+                onToggled: root.backend.rightChannel = checked
             }
 
             AmplifyButton {
                 text: qsTr("Woofer")
                 checkable: true
+                checked: root.backend.wooferChannel
+                onToggled: root.backend.wooferChannel = checked
             }
         }
 
