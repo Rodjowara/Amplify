@@ -7,5 +7,5 @@ public class SnapcastOptions
     public int BitDepth { get; init; } = 16;
     public int Channels { get; init; } = 2;
     public int ChunkMilliseconds { get; init; } = 20;
-    public int BufferMilliseconds { get; init; } = 1000;
+    public int BufferMilliseconds { get; init; } = 250;
 }

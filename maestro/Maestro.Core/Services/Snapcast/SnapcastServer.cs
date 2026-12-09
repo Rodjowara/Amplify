@@ -1,4 +1,4 @@
-﻿using Maestro.Core.Errors;
+using Maestro.Core.Errors;
 using Maestro.Core.Services.Snapcast.Messages;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -147,6 +147,25 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
         }
     }
 
+
+    public void Flush()
+    {
+        var header = new CodecHeaderMessage
+        {
+            SampleRate = options.SampleRate,
+            Bits = (short)options.BitDepth,
+            Channels = (short)options.Channels
+        };
+
+        lock (_lock)
+        {
+            foreach (var session in _sessions)
+            {
+                if (session.IsReady)
+                    session.Send(header);
+            }
+        }
+    }
 
     public void Dispose()
     {
