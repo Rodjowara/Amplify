@@ -150,12 +150,12 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
     private async Task PumpAsync(Process ffmpeg, CancellationToken ct)
     {
         var finished = false;
-        using (tcp)
         using (ffmpeg)
         {
             try
             {
                 await server.SendAsync(ffmpeg.StandardOutput.BaseStream, ct);
+                finished = !ct.IsCancellationRequested;
             }
             catch (OperationCanceledException)
             {
