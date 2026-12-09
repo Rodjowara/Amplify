@@ -13,9 +13,9 @@ pub const MAX_GAIN_TENTHS_DB: i16 = 120;
 pub const MIN_GAIN_TENTHS_DB: i16 = -120;
 const DEFAULT_GAIN_TENTHS_DB: i16 = 0;
 
-pub const MIN_DELAY_MSEC: u32 = 0;
-pub const MAX_DELAY_MSEC: u32 = 30;
-const DEFAULT_DELAY_MSEC: u32 = 0;
+pub const MIN_DELAY_USEC: u32 = 0;
+pub const MAX_DELAY_USEC: u32 = 30_000;
+const DEFAULT_DELAY_USEC: u32 = 0;
 
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
@@ -24,7 +24,7 @@ pub struct AmpState {
     pub gain_tenths_db: i16,
     pub muted: bool,
     pub maestro_connected: bool,
-    pub delay_msec: u32,
+    pub delay_usec: u32,
     pub phase: bool,
     pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
 }
@@ -59,11 +59,11 @@ impl AmpState {
         Ok(())
     }
 
-    pub fn set_delay_msec(&mut self, delay_msec: u32) -> Result<(), String> {
-        if !(MIN_DELAY_MSEC..=MAX_DELAY_MSEC).contains(&delay_msec) {
-            return Err(format!("delay must be between {MIN_DELAY_MSEC} and {MAX_DELAY_MSEC} milliseconds"));
+    pub fn set_delay_usec(&mut self, delay_usec: u32) -> Result<(), String> {
+        if !(MIN_DELAY_USEC..=MAX_DELAY_USEC).contains(&delay_usec) {
+            return Err(format!("delay must be between {MIN_DELAY_USEC} and {MAX_DELAY_USEC} microseconds"));
         }
-        self.delay_msec = delay_msec;
+        self.delay_usec = delay_usec;
         self.notify_listeners();
         Ok(())
     }
@@ -105,7 +105,7 @@ impl Default for AmpState {
             phase: false, 
             muted: false,
             maestro_connected: false, 
-            delay_msec: DEFAULT_DELAY_MSEC, 
+            delay_usec: DEFAULT_DELAY_USEC, 
             change_listeners: Vec::new() 
         }
     }
@@ -143,14 +143,13 @@ mod tests {
         assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB)).is_ok());
         assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
     }
-}
 
     #[test]
-    fn set_gain_tenths_db_accepts_the_range_and_rejects_values_outside_it() {
+    fn set_delay_usec_accepts_the_range_and_rejects_values_outside_it() {
         let mut state = AmpState::default();
 
-        assert!(state.set_gain_tenths_db(i32::from(MAX_GAIN_TENTHS_DB) + 1).is_err());
-        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB) - 1).is_err());
-        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB)).is_ok());
-        assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
+        assert!(state.set_delay_usec(MAX_DELAY_USEC + 1).is_err());
+        assert!(state.set_delay_usec(MAX_DELAY_USEC).is_ok());
+        assert_eq!(state.delay_usec, MAX_DELAY_USEC);
     }
+}

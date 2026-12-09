@@ -22,14 +22,14 @@ async fn set_volume_updates_state_and_rejects_out_of_range() {
 
     for volume in [0, MAX_VOLUME_PERCENT] {
         client.set_volume(SetVolumeRequest { volume: volume.into() }).await.unwrap();
-        assert_eq!(state.read().unwrap().volume_percent, volume);
+        assert_eq!(state.read().unwrap().volume_percent_maestro, volume);
         assert!(change_receiver.try_recv().is_ok());
     }
 
     for volume in [u32::from(MAX_VOLUME_PERCENT) + 1, u32::from(u8::MAX) + 1] {
         let err = client.set_volume(SetVolumeRequest { volume }).await.unwrap_err();
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
-        assert_eq!(state.read().unwrap().volume_percent, MAX_VOLUME_PERCENT);
+        assert_eq!(state.read().unwrap().volume_percent_maestro, MAX_VOLUME_PERCENT);
         assert!(change_receiver.try_recv().is_err());
     }
 }
