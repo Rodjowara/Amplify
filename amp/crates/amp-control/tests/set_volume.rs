@@ -34,7 +34,7 @@ async fn set_volume_updates_state_and_rejects_out_of_range() {
         assert!(change_receiver.try_recv().is_ok());
     }
 
-    let previous_volume = state.read().unwrap().volume_percent_maestro;
+    //let previous_volume = state.read().unwrap().volume_percent_maestro;
 
     for volume in [
         u32::from(MAX_VOLUME_PERCENT) + 1,
