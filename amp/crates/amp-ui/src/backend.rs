@@ -72,17 +72,12 @@ impl AmpBackend {
         }
     }
 
-    fn delay_msec(&self) -> f64 {
-        f64::from(self.state.read().expect("state lock poisoned").delay_msec) / 1000.0
+    fn delay_msec(&self) -> u32 {
+        self.state.read().expect("state lock poisoned").delay_usec / 1_000
     }
 
-    fn set_delay_msec(&mut self, delay_msec: f64) {
-        if !delay_msec.is_finite() || delay_msec < 0.0 {
-            eprintln!("failed to set delay: {delay_msec} is not a valid delay");
-            return;
-        }
-        let delay_msec = (delay_msec * 1000.0).round() as u32;
-        if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_msec(delay_msec) {
+    fn set_delay_msec(&mut self, delay_msec: u32) {
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_usec(delay_msec * 1_000) {
             eprintln!("failed to set delay: {e}");
         }
     }

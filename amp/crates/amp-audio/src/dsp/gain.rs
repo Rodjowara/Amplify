@@ -65,14 +65,12 @@ mod tests {
     }
 
     #[test]
-    fn non_finite_gain_is_ignored() {
-        assert!((settled_output(f32::NAN) - 1.0).abs() < TOLERANCE);
+    fn minus_six_db_halves_the_amplitude() {
+        assert!((settled_output(HALF_AMPLITUDE_DB) - 0.5).abs() < TOLERANCE);
     }
 
     #[test]
-    fn minus_six_db_halves_the_amplitude() {
-        let output = settled_output(HALF_AMPLITUDE_DB);
-
-        assert!((output - 0.5).abs() < TOLERANCE);
+    fn non_finite_gain_is_ignored() {
+        assert!((settled_output(f32::NAN) - 1.0).abs() < TOLERANCE);
     }
 }
