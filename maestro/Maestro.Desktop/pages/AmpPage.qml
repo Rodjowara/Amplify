@@ -29,6 +29,8 @@ Item {
         return Math.round((db - root.minVolumeDb) / (root.maxVolumeDb - root.minVolumeDb) * root.maxVolumePercent)
     }
 
+    signal removeRequested()
+
     component SectionLabel: Label {
         color: enabled ? Theme.colors.textSubtle : Theme.colors.disabledText
         font.pixelSize: Theme.fontSize.small
@@ -73,6 +75,14 @@ Item {
                     text: root.ampOnline ? qsTr("Online") : qsTr("Offline")
                     color: Theme.colors.textSubtle
                     font.pixelSize: Theme.fontSize.small
+                }
+
+                AmplifyButton {
+                    variant: AmplifyButton.Variant.Ghost
+                    text: qsTr("Remove")
+                    implicitHeight: Theme.size.compactControlHeight
+                    horizontalPadding: Theme.spacing.normal
+                    onClicked: removeDialog.open()
                 }
             }
 
@@ -266,6 +276,24 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    MaestroDialog {
+        id: removeDialog
+        title: qsTr("Remove amp")
+        acceptText: qsTr("Remove")
+        onAcceptClicked: {
+            accept()
+            root.removeRequested()
+        }
+
+        Label {
+            text: qsTr("Remove %1 from Maestro?").arg(root.amp ? root.amp.name : "")
+            color: Theme.colors.textMuted
+            font.pixelSize: Theme.fontSize.normal
+            wrapMode: Text.WordWrap
+            width: parent.width
         }
     }
 }
