@@ -1,4 +1,3 @@
-
 const MILLISECONDS_PER_SECOND: f32 = 1_000.0;
 const TRANSITION_SECONDS: f32 = 0.020;
 const MAX_DELAY_MS: f32 = 30.0;
@@ -73,6 +72,7 @@ impl Delay {
 
             for (channel, sample) in frame.iter_mut().enumerate() {
                 let input = *sample;
+                self.buffer[self.write_position * self.channels + channel] = input;
 
                 let old_read = (self.write_position + buffer_frames
                     - self.current_delay_frames) % buffer_frames;
@@ -80,17 +80,10 @@ impl Delay {
                 let new_read = (self.write_position + buffer_frames
                     - self.target_delay_frames) % buffer_frames;
 
-                let old_index = old_read * self.channels + channel;
-                let new_index = new_read * self.channels + channel;
+                let old_sample = self.buffer[old_read * self.channels + channel];
+                let new_sample = self.buffer[new_read * self.channels + channel];
 
-                let old_sample = self.buffer[old_index];
-                let new_sample = self.buffer[new_index];
-
-                self.buffer[self.write_position * self.channels + channel] =
-                    input;
-
-                *sample = old_sample * (1.0 - blend)
-                    + new_sample * blend;
+                *sample = old_sample * (1.0 - blend) + new_sample * blend;
             }
 
             self.write_position = (self.write_position + 1) % buffer_frames;
@@ -115,6 +108,13 @@ mod tests {
     const CHANNELS: usize = 1;
     const TOLERANCE: f32 = 1e-5;
 
+    const SETTLE_FRAMES: usize = 100;
+
+    fn settle(delay: &mut Delay, channels: usize) {
+        let mut silence = vec![0.0; SETTLE_FRAMES * channels];
+        delay.process(&mut silence);
+    }
+
     fn make_delay() -> Delay {
         Delay::new(SAMPLE_RATE, CHANNELS)
     }
@@ -135,6 +135,7 @@ mod tests {
     fn delay_outputs_silence_before_delayed_audio_arrives() {
         let mut delay = make_delay();
         delay.set_delay_ms(10.0);
+        settle(&mut delay, CHANNELS);
 
         let mut samples = vec![1.0; 10];
 
@@ -147,6 +148,7 @@ mod tests {
     fn delay_outputs_audio_after_requested_number_of_frames() {
         let mut delay = make_delay();
         delay.set_delay_ms(10.0);
+        settle(&mut delay, CHANNELS);
 
         let mut impulse = vec![0.0; 11];
         impulse[0] = 1.0;
@@ -160,8 +162,10 @@ mod tests {
 
     #[test]
     fn delay_preserves_stereo_channel_separation() {
-        let mut delay = Delay::new(SAMPLE_RATE, 2);
+        const STEREO_CHANNELS: usize = 2;
+        let mut delay = Delay::new(SAMPLE_RATE, STEREO_CHANNELS);
         delay.set_delay_ms(2.0);
+        settle(&mut delay, STEREO_CHANNELS);
 
         let mut samples = vec![
             1.0, -1.0,
