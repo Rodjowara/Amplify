@@ -13,6 +13,10 @@ pub const MAX_GAIN_TENTHS_DB: i16 = 120;
 pub const MIN_GAIN_TENTHS_DB: i16 = -120;
 const DEFAULT_GAIN_TENTHS_DB: i16 = 0;
 
+pub const MIN_DELAY_USEC: u32 = 0;
+pub const MAX_DELAY_USEC: u32 = 30_000;
+const DEFAULT_DELAY_USEC: u32 = 0;
+
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_percent: u8,
@@ -20,7 +24,7 @@ pub struct AmpState {
     pub muted: bool,
     pub eq_gains_tenths_db: [i16; EQ_BAND_COUNT],
     pub maestro_connected: bool,
-    pub delay_msec: u32,
+    pub delay_usec: u32,
     pub phase: bool,
     pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
 }
@@ -46,6 +50,22 @@ impl AmpState {
         Ok(())
     }
 
+    pub fn set_delay_usec(&mut self, delay_usec: u32) -> Result<(), String> {
+        if !(MIN_DELAY_USEC..=MAX_DELAY_USEC).contains(&delay_usec) {
+            return Err(format!("delay must be between {MIN_DELAY_USEC} and {MAX_DELAY_USEC} microseconds"));
+        }
+        self.delay_usec = delay_usec;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_phase(&mut self, phase: bool) {
+        if self.phase != phase {
+            self.phase = phase;
+            self.notify_listeners();
+        }
+    }
+
     pub fn set_maestro_connected(&mut self, connected: bool) {
         if self.maestro_connected != connected {
             self.maestro_connected = connected;
@@ -69,7 +89,16 @@ impl AmpState {
 
 impl Default for AmpState {
     fn default() -> Self {
-        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, gain_tenths_db: DEFAULT_GAIN_TENTHS_DB, muted: false, maestro_connected: false, change_listeners: Vec::new() }
+        Self { snapserver: None, 
+            volume_percent_maestro: DEFAULT_VOLUME_PERCENT, 
+            volume_percent: DEFAULT_VOLUME_PERCENT, 
+            gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
+            phase: false, 
+            muted: false,
+            maestro_connected: false, 
+            delay_usec: DEFAULT_DELAY_USEC, 
+            change_listeners: Vec::new() 
+        }
     }
 }
 
@@ -104,5 +133,14 @@ mod tests {
         assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB) - 1).is_err());
         assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB)).is_ok());
         assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
+    }
+
+    #[test]
+    fn set_delay_usec_accepts_the_range_and_rejects_values_outside_it() {
+        let mut state = AmpState::default();
+
+        assert!(state.set_delay_usec(MAX_DELAY_USEC + 1).is_err());
+        assert!(state.set_delay_usec(MAX_DELAY_USEC).is_ok());
+        assert_eq!(state.delay_usec, MAX_DELAY_USEC);
     }
 }

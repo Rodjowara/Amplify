@@ -29,13 +29,7 @@ async fn set_volume_updates_state_and_rejects_out_of_range() {
     let mut client = connect_client(port).await;
 
     for volume in [0, MAX_VOLUME_PERCENT] {
-        client
-            .set_volume(SetVolumeRequest {
-                volume: volume.into(),
-            })
-            .await
-            .unwrap();
-
+        client.set_volume(SetVolumeRequest { volume: volume.into() }).await.unwrap();
         assert_eq!(state.read().unwrap().volume_percent_maestro, volume);
         assert!(change_receiver.try_recv().is_ok());
     }
@@ -52,7 +46,7 @@ async fn set_volume_updates_state_and_rejects_out_of_range() {
             .unwrap_err();
 
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
-        assert_eq!(state.read().unwrap().volume_percent_maestro, previous_volume);
+        assert_eq!(state.read().unwrap().volume_percent_maestro, MAX_VOLUME_PERCENT);
         assert!(change_receiver.try_recv().is_err());
     }
 }

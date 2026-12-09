@@ -1,5 +1,6 @@
 use amp_core::state::SharedState;
 use qtbridge::{QmlObject, qobject};
+use qtbridge::{QmlObject, qobject};
 use std::cell::RefCell;
 use std::net::UdpSocket;
 use std::rc::Rc;
@@ -68,6 +69,24 @@ impl AmpBackend {
         if let Err(e) = self.state.write().expect("state lock poisoned").set_gain_tenths_db(gain_tenths_db) {
             eprintln!("failed to set gain: {e}");
         }
+    }
+
+    fn delay_msec(&self) -> u32 {
+        self.state.read().expect("state lock poisoned").delay_usec / 1_000
+    }
+
+    fn set_delay_msec(&mut self, delay_msec: u32) {
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_usec(delay_msec * 1_000) {
+            eprintln!("failed to set delay: {e}");
+        }
+    }
+
+    fn phase(&self) -> bool {
+        self.state.read().expect("state lock poisoned").phase
+    }
+
+    fn set_phase(&mut self, phase: bool) {
+        self.state.write().expect("state lock poisoned").set_phase(phase);
     }
 
     fn maestro_connected(&self) -> bool {

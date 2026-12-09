@@ -90,36 +90,18 @@ impl Delay {
 
             for (channel, sample) in frame.iter_mut().enumerate() {
                 let input = *sample;
+                self.buffer[self.write_position * self.channels + channel] = input;
 
-                // A zero-frame delay means the current input,
-                // not the old contents of the ring buffer.
-                let old_sample = if self.current_delay_frames == 0 {
-                    input
-                } else {
-                    let read_position =
-                        (self.write_position + buffer_frames
-                            - self.current_delay_frames)
-                            % buffer_frames;
+                let old_read = (self.write_position + buffer_frames
+                    - self.current_delay_frames) % buffer_frames;
 
-                    self.buffer[read_position * self.channels + channel]
-                };
+                let new_read = (self.write_position + buffer_frames
+                    - self.target_delay_frames) % buffer_frames;
 
-                let new_sample = if self.target_delay_frames == 0 {
-                    input
-                } else {
-                    let read_position =
-                        (self.write_position + buffer_frames
-                            - self.target_delay_frames)
-                            % buffer_frames;
+                let old_sample = self.buffer[old_read * self.channels + channel];
+                let new_sample = self.buffer[new_read * self.channels + channel];
 
-                    self.buffer[read_position * self.channels + channel]
-                };
-
-                self.buffer[self.write_position * self.channels + channel] =
-                    input;
-
-                *sample = old_sample * (1.0 - blend)
-                    + new_sample * blend;
+                *sample = old_sample * (1.0 - blend) + new_sample * blend;
             }
 
             self.write_position = (self.write_position + 1) % buffer_frames;
@@ -148,10 +130,12 @@ mod tests {
 
     const SAMPLE_RATE: u32 = 1_000;
     const TOLERANCE: f32 = 1e-5;
+
     const SETTLE_FRAMES: usize = 100;
 
-    fn make_delay(channels: usize) -> Delay {
-        Delay::new(SAMPLE_RATE, channels)
+    fn settle(delay: &mut Delay, channels: usize) {
+        let mut silence = vec![0.0; SETTLE_FRAMES * channels];
+        delay.process(&mut silence);
     }
 
     fn settle(delay: &mut Delay, channels: usize) {
@@ -175,8 +159,20 @@ mod tests {
     fn delay_outputs_silence_before_delayed_audio_arrives() {
         let mut delay = make_delay(1);
         delay.set_delay_ms(10.0);
+        settle(&mut delay, CHANNELS);
 
-        settle(&mut delay, 1);
+        let mut samples = vec![1.0; 10];
+
+        delay.process(&mut samples);
+
+        assert!(samples.iter().all(|sample| sample.abs() < TOLERANCE));
+    }
+
+    #[test]
+    fn delay_outputs_audio_after_requested_number_of_frames() {
+        let mut delay = make_delay();
+        delay.set_delay_ms(10.0);
+        settle(&mut delay, CHANNELS);
 
         let mut impulse = vec![0.0; 11];
         impulse[0] = 1.0;
@@ -190,10 +186,10 @@ mod tests {
 
     #[test]
     fn delay_preserves_stereo_channel_separation() {
-        let mut delay = make_delay(2);
+        const STEREO_CHANNELS: usize = 2;
+        let mut delay = Delay::new(SAMPLE_RATE, STEREO_CHANNELS);
         delay.set_delay_ms(2.0);
-
-        settle(&mut delay, 2);
+        settle(&mut delay, STEREO_CHANNELS);
 
         let mut samples = vec![
             1.0, -1.0,

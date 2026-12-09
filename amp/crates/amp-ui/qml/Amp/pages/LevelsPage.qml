@@ -16,7 +16,6 @@ Item {
     readonly property real volumeStepDb: 0.3
     readonly property int maxVolumePercent: 100
     readonly property int tenthsPerDb: 10
-    readonly property int tenthsPerDb: 10
 
     readonly property var sliders: [
         { label: qsTr("Gain"), from: -12, to: 12, value: 0, stepSize: 0.1, unit: " dB", isGain: true},
@@ -31,10 +30,6 @@ Item {
     function dbToPercent(db: real): int {
         const normalized = (db - root.minVolumeDb) / (root.maxVolumeDb - root.minVolumeDb)
         return Math.round(normalized * root.maxVolumePercent)
-    }
-
-    function gainDbtoTenths(gainDb: real): int {
-        return Math.round(gainDb * root.tenthsPerDb)
     }
 
     function gainDbtoTenths(gainDb: real): int {
