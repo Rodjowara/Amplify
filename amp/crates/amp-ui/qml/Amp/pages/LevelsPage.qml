@@ -15,9 +15,10 @@ Item {
     readonly property real maxVolumeDb: 0
     readonly property real volumeStepDb: 0.3
     readonly property int maxVolumePercent: 100
+    readonly property int tenthsPerDb: 10
 
     readonly property var sliders: [
-        { label: qsTr("Gain"), from: -12, to: 12, value: 0, stepSize: 0.1, unit: " dB" },
+        { label: qsTr("Gain"), from: -12, to: 12, value: 0, stepSize: 0.1, unit: " dB", isGain: true},
         { label: qsTr("Delay"), from: 0, to: 30, value: 0, stepSize: 0.02, unit: " ms" },
         { label: qsTr("Crossover"), from: 40, to: 250, value: 120, stepSize: 1, fineStepSize: 0.1, unit: " Hz" }
     ]
@@ -29,6 +30,10 @@ Item {
     function dbToPercent(db: real): int {
         const normalized = (db - root.minVolumeDb) / (root.maxVolumeDb - root.minVolumeDb)
         return Math.round(normalized * root.maxVolumePercent)
+    }
+
+    function gainDbtoTenths(gainDb: real): int {
+        return Math.round(gainDb * root.tenthsPerDb)
     }
 
     GridLayout {
@@ -78,6 +83,18 @@ Item {
                 unit: modelData.unit
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
+
+                onMoved: {
+                    if (modelData.isGain) {
+                        root.backend.gainTenthsDb = root.gainDbtoTenths(value)
+                    }else if(modelData.label === qsTr("Delay")) {
+                        root.backend.delayMsec = value
+                    } else if(modelData.label === qsTr("Crossover")) {
+                        root.backend.crossoverFreqHz = value
+                    } else if(modelData.label === qsTr("Phase")) {
+                        root.backend.phase = value
+                    }
+                }
             }
         }
     }

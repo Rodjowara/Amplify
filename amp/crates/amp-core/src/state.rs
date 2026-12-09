@@ -22,12 +22,24 @@ impl Default for Channels {
 pub const MAX_VOLUME_PERCENT: u8 = 100;
 const DEFAULT_VOLUME_PERCENT: u8 = 50;
 
+pub const MAX_GAIN_TENTHS_DB: i16 = 120;
+pub const MIN_GAIN_TENTHS_DB: i16 = -120;
+const DEFAULT_GAIN_TENTHS_DB: i16 = 0;
+
+pub const MIN_DELAY_USEC: u32 = 0;
+pub const MAX_DELAY_USEC: u32 = 30_000;
+const DEFAULT_DELAY_USEC: u32 = 0;
+
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_percent: u8,
+    pub volume_percent_maestro: u8,
+    pub gain_tenths_db: i16,
     pub muted: bool,
     pub channels: Channels,
     pub maestro_connected: bool,
+    pub delay_usec: u32,
+    pub phase: bool,
     pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
 }
 
@@ -39,6 +51,42 @@ impl AmpState {
             .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
         self.notify_listeners();
         Ok(())
+    }
+
+    pub fn set_volume_maestro(&mut self, volume_percent: u32) -> Result<(), String> {
+        self.volume_percent_maestro = u8::try_from(volume_percent)
+            .ok()
+            .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
+            .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_gain_tenths_db(&mut self, gain_tenths_db: i32) -> Result<(), String> {
+        self.gain_tenths_db = i16::try_from(gain_tenths_db)
+            .ok()
+            .filter(|gain| (MIN_GAIN_TENTHS_DB..=MAX_GAIN_TENTHS_DB).contains(gain))
+            .ok_or_else(|| {
+                format!("gain must be between {MIN_GAIN_TENTHS_DB} and {MAX_GAIN_TENTHS_DB} tenths of a dB")
+            })?;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_delay_usec(&mut self, delay_usec: u32) -> Result<(), String> {
+        if !(MIN_DELAY_USEC..=MAX_DELAY_USEC).contains(&delay_usec) {
+            return Err(format!("delay must be between {MIN_DELAY_USEC} and {MAX_DELAY_USEC} microseconds"));
+        }
+        self.delay_usec = delay_usec;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_phase(&mut self, phase: bool) {
+        if self.phase != phase {
+            self.phase = phase;
+            self.notify_listeners();
+        }
     }
 
     pub fn set_maestro_connected(&mut self, connected: bool) {
@@ -71,7 +119,16 @@ impl AmpState {
 
 impl Default for AmpState {
     fn default() -> Self {
-        Self { snapserver: None, volume_percent: DEFAULT_VOLUME_PERCENT, muted: false, channels: Channels::default(), maestro_connected: false, change_listeners: Vec::new() }
+        Self { snapserver: None, 
+            volume_percent_maestro: DEFAULT_VOLUME_PERCENT, 
+            volume_percent: DEFAULT_VOLUME_PERCENT, 
+            gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
+            phase: false, 
+            muted: false,
+            channels: Channels::default(), maestro_connected: false, 
+            delay_usec: DEFAULT_DELAY_USEC, 
+            change_listeners: Vec::new() 
+        }
     }
 }
 
@@ -96,5 +153,24 @@ mod tests {
 
         assert!(state.muted);
         assert_eq!(notifications.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn set_gain_tenths_db_accepts_the_range_and_rejects_values_outside_it() {
+        let mut state = AmpState::default();
+
+        assert!(state.set_gain_tenths_db(i32::from(MAX_GAIN_TENTHS_DB) + 1).is_err());
+        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB) - 1).is_err());
+        assert!(state.set_gain_tenths_db(i32::from(MIN_GAIN_TENTHS_DB)).is_ok());
+        assert_eq!(state.gain_tenths_db, MIN_GAIN_TENTHS_DB);
+    }
+
+    #[test]
+    fn set_delay_usec_accepts_the_range_and_rejects_values_outside_it() {
+        let mut state = AmpState::default();
+
+        assert!(state.set_delay_usec(MAX_DELAY_USEC + 1).is_err());
+        assert!(state.set_delay_usec(MAX_DELAY_USEC).is_ok());
+        assert_eq!(state.delay_usec, MAX_DELAY_USEC);
     }
 }

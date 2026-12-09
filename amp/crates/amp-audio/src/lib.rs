@@ -1,6 +1,3 @@
-mod dsp {
-    pub mod channels;
-    pub mod volume;
-}
+pub mod dsp;
 pub mod snapcast;
 pub mod output;
