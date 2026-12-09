@@ -65,9 +65,8 @@ impl Resampler {
             return;
         }
 
-        if input_samples.len() % stream_channels != 0
-            || output.len() % output_channels != 0
-        {
+        if !input_samples.len().is_multiple_of(stream_channels) 
+            || !output.len().is_multiple_of(output_channels) {
             output.fill(0.0);
             self.reset(stream_channels);
             return;
@@ -265,7 +264,7 @@ impl SnapcastConnection {
 
         if output_channels == 0
             || output_sample_rate == 0
-            || output.len() % output_channels != 0
+            || !output.len().is_multiple_of(output_channels)
         {
             output.fill(0.0);
             return;
