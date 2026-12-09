@@ -87,6 +87,12 @@ Item {
                 onMoved: {
                     if (modelData.isGain) {
                         root.backend.gainTenthsDb = root.gainDbtoTenths(value)
+                    }else if(modelData.label === qsTr("Delay")) {
+                        root.backend.delayMsec = value
+                    } else if(modelData.label === qsTr("Crossover")) {
+                        root.backend.crossoverFreqHz = value
+                    } else if(modelData.label === qsTr("Phase")) {
+                        root.backend.phase = value
                     }
                 }
             }

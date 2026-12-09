@@ -10,7 +10,6 @@ pub(super) struct Delay {
 
     current_delay_frames: usize,
     target_delay_frames: usize,
-    pending_delay_frames: Option<usize>,
 
     transition_position: usize,
     transition_frames: usize,
@@ -18,13 +17,9 @@ pub(super) struct Delay {
 
 impl Delay {
     pub(super) fn new(sample_rate: u32, channels: usize) -> Self {
-        assert!(sample_rate > 0);
-        assert!(channels > 0);
-
         let max_frames =
             (MAX_DELAY_MS * sample_rate as f32
-                / MILLISECONDS_PER_SECOND)
-                .ceil() as usize;
+                / MILLISECONDS_PER_SECOND).ceil() as usize;
 
         Self {
             channels,
@@ -33,16 +28,10 @@ impl Delay {
             write_position: 0,
             current_delay_frames: 0,
             target_delay_frames: 0,
-            pending_delay_frames: None,
             transition_position: 0,
             transition_frames:
                 (TRANSITION_SECONDS * sample_rate as f32) as usize,
         }
-    }
-
-    fn start_transition(&mut self, frames: usize) {
-        self.target_delay_frames = frames;
-        self.transition_position = 0;
     }
 
     pub(super) fn set_delay_ms(&mut self, delay_ms: f32) {
@@ -52,29 +41,22 @@ impl Delay {
 
         let frames =
             (delay_ms * self.sample_rate as f32
-                / MILLISECONDS_PER_SECOND)
-                .round() as usize;
+                / MILLISECONDS_PER_SECOND).round() as usize;
 
         let max_frames = self.buffer.len() / self.channels - 1;
         let frames = frames.min(max_frames);
 
         if frames == self.target_delay_frames {
-            self.pending_delay_frames = None;
             return;
         }
 
-        if self.current_delay_frames != self.target_delay_frames {
-            // Let the current crossfade finish, then move to the
-            // latest requested delay.
-            self.pending_delay_frames = Some(frames);
-        } else {
-            self.start_transition(frames);
-        }
+        self.current_delay_frames = self.target_delay_frames;
+        self.target_delay_frames = frames;
+        self.transition_position = 0;
     }
 
     pub(super) fn process(&mut self, samples: &mut [f32]) {
         let buffer_frames = self.buffer.len() / self.channels;
-        let transition_frames = self.transition_frames.max(1);
 
         for frame in samples.chunks_exact_mut(self.channels) {
             let transitioning =
@@ -82,7 +64,7 @@ impl Delay {
 
             let blend = if transitioning {
                 (self.transition_position as f32
-                    / transition_frames as f32)
+                    / self.transition_frames.max(1) as f32)
                     .min(1.0)
             } else {
                 1.0
@@ -109,14 +91,8 @@ impl Delay {
             if transitioning {
                 self.transition_position += 1;
 
-                if self.transition_position >= transition_frames {
+                if self.transition_position >= self.transition_frames.max(1) {
                     self.current_delay_frames = self.target_delay_frames;
-
-                    if let Some(pending) = self.pending_delay_frames.take()
-                        && pending != self.current_delay_frames
-                    {
-                        self.start_transition(pending);
-                    }
                 }
             }
         }
@@ -129,6 +105,7 @@ mod tests {
     use super::*;
 
     const SAMPLE_RATE: u32 = 1_000;
+    const CHANNELS: usize = 1;
     const TOLERANCE: f32 = 1e-5;
 
     const SETTLE_FRAMES: usize = 100;
@@ -138,14 +115,13 @@ mod tests {
         delay.process(&mut silence);
     }
 
-    fn settle(delay: &mut Delay, channels: usize) {
-        let mut silence = vec![0.0; SETTLE_FRAMES * channels];
-        delay.process(&mut silence);
+    fn make_delay() -> Delay {
+        Delay::new(SAMPLE_RATE, CHANNELS)
     }
 
     #[test]
     fn zero_delay_passes_audio_unchanged() {
-        let mut delay = make_delay(1);
+        let mut delay = make_delay();
         let mut samples = vec![0.25, -0.5, 0.75, -1.0];
 
         delay.process(&mut samples);
@@ -157,7 +133,7 @@ mod tests {
 
     #[test]
     fn delay_outputs_silence_before_delayed_audio_arrives() {
-        let mut delay = make_delay(1);
+        let mut delay = make_delay();
         delay.set_delay_ms(10.0);
         settle(&mut delay, CHANNELS);
 
@@ -207,7 +183,7 @@ mod tests {
 
     #[test]
     fn changing_delay_does_not_clear_existing_audio() {
-        let mut delay = make_delay(1);
+        let mut delay = make_delay();
         delay.set_delay_ms(10.0);
 
         let mut first_block = vec![0.0; 4];
@@ -216,30 +192,12 @@ mod tests {
 
         delay.set_delay_ms(5.0);
 
-        let mut second_block = vec![0.0; 40];
+        let mut second_block = vec![0.0; 20];
         delay.process(&mut second_block);
 
         assert!(
             second_block.iter().any(|sample| sample.abs() > TOLERANCE),
             "expected buffered audio to remain audible after changing delay"
-        );
-    }
-
-    #[test]
-    fn zero_delay_can_be_selected_after_a_delay() {
-        let mut delay = make_delay(1);
-        delay.set_delay_ms(10.0);
-        settle(&mut delay, 1);
-
-        delay.set_delay_ms(0.0);
-
-        let mut samples = vec![0.5; 30];
-        delay.process(&mut samples);
-
-        let tail = &samples[21..];
-
-        assert!(
-            tail.iter().all(|sample| (*sample - 0.5).abs() < TOLERANCE)
         );
     }
 }

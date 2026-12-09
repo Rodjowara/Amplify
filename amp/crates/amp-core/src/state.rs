@@ -20,6 +20,7 @@ const DEFAULT_DELAY_USEC: u32 = 0;
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_percent: u8,
+    pub volume_percent_maestro: u8,
     pub gain_tenths_db: i16,
     pub muted: bool,
     pub eq_gains_tenths_db: [i16; EQ_BAND_COUNT],
@@ -32,6 +33,15 @@ pub struct AmpState {
 impl AmpState {
     pub fn set_volume(&mut self, volume_percent: u32) -> Result<(), String> {
         self.volume_percent = u8::try_from(volume_percent)
+            .ok()
+            .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
+            .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_volume_maestro(&mut self, volume_percent: u32) -> Result<(), String> {
+        self.volume_percent_maestro = u8::try_from(volume_percent)
             .ok()
             .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
             .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
