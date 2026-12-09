@@ -63,22 +63,7 @@ public class AmpConnection : IDisposable
         _channel.Dispose();
     }
 
-    private async Task HandshakeAsync(CancellationToken ct)
-    {
-        // TODO: IOptions?
-        var request = new HandshakeRequest
-        {
-            SnapcastHost = GetLocalIpAddress(),
-            SnapcastPort = _options.SnapcastPort,
-        };
-
-        var response = await _client.HandshakeAsync(request, deadline: Deadline, cancellationToken: ct);
-
-        if (!response.Success)
-            throw new MaestroException(ErrorCode.AMP_Unexpected, new { amp = _options.Host, message = response.Error });
-    }
-
-    internal async Task MonitorStateAsync()
+    internal async Task WatchStateAsync()
     {
         var ct = _cancellation.Token;
 
@@ -86,9 +71,14 @@ public class AmpConnection : IDisposable
         {
             try
             {
-                await HandshakeAsync(ct);
+                // TODO: IOptions?
+                var request = new WatchStateRequest
+                {
+                    SnapcastHost = GetLocalIpAddress(),
+                    SnapcastPort = _options.SnapcastPort,
+                };
 
-                using var call = _client.MonitorState(new MonitorStateRequest(), cancellationToken: ct);
+                using var call = _client.WatchState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
                     var state = new AmpState

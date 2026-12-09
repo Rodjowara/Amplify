@@ -7,7 +7,7 @@ use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, HandshakeRequest, HandshakeResponse, MonitorStateRequest, MonitorStateResponse, SetVolumeRequest, SetVolumeResponse};
+use crate::proto::amp::{amp_service_server::AmpService, SetVolumeRequest, SetVolumeResponse, WatchStateRequest, WatchStateResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const MONITOR_BUFFER_SIZE: usize = 1;
@@ -37,12 +37,12 @@ impl MaestroService {
 #[tonic::async_trait]
 impl AmpService for MaestroService {
 
-    type MonitorStateStream = ReceiverStream<Result<MonitorStateResponse, Status>>;
+    type WatchStateStream = ReceiverStream<Result<WatchStateResponse, Status>>;
 
-    async fn handshake(
+    async fn watch_state(
         &self,
-        request: Request<HandshakeRequest>,
-    ) -> Result<Response<HandshakeResponse>, Status> {
+        request: Request<WatchStateRequest>,
+    ) -> Result<Response<Self::WatchStateStream>, Status> {
         let req = request.into_inner();
 
         if req.snapcast_host.trim().is_empty() {
@@ -62,32 +62,22 @@ impl AmpService for MaestroService {
         }
         self.state.write().expect("state lock poisoned").snapserver = None;
 
-        let response = match SnapcastConnection::connect(req.snapcast_host.clone(), port, CONNECT_TIMEOUT).await {
-            Ok(connection) => {
-                // Let the audio output start playing this stream.
-                *self.slot.lock().expect("slot lock poisoned") = Some(connection);
-                self.state.write().expect("state lock poisoned").snapserver = Some(SnapserverAddress {
-                    host: req.snapcast_host,
-                    port,
-                });
-
-                println!("Connection successful!");
-
-                HandshakeResponse { success: true, error: None }
-            }
-            Err(e) => {
+        let connection = SnapcastConnection::connect(req.snapcast_host.clone(), port, CONNECT_TIMEOUT)
+            .await
+            .map_err(|e| {
                 eprintln!("failed to connect to snapserver: {e}");
-                HandshakeResponse { success: false, error: Some(e) }
-            }
-        };
+                Status::failed_precondition(e)
+            })?;
 
-        Ok(Response::new(response))
-    }
+        // Let the audio output start playing this stream.
+        *self.slot.lock().expect("slot lock poisoned") = Some(connection);
+        self.state.write().expect("state lock poisoned").snapserver = Some(SnapserverAddress {
+            host: req.snapcast_host,
+            port,
+        });
 
-    async fn monitor_state(
-        &self,
-        _request: Request<MonitorStateRequest>,
-    ) -> Result<Response<Self::MonitorStateStream>, Status> {
+        println!("Connection successful!");
+
         let (sender, receiver) = mpsc::channel(MONITOR_BUFFER_SIZE);
 
         let state = self.state.clone();
@@ -97,7 +87,7 @@ impl AmpService for MaestroService {
             loop {
                 state.write().expect("state lock poisoned").set_maestro_connected(true);
                 state_changes.mark_unchanged();
-                let response = MonitorStateResponse {
+                let response = WatchStateResponse {
                     volume_db: state.read().expect("state lock poisoned").volume_db,
                 };
                 if sender.send(Ok(response)).await.is_err() {

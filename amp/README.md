@@ -170,7 +170,7 @@ alias amp-run='PATH=$QtDir/bin:$PATH LD_LIBRARY_PATH=$QtDir/lib cargo run -p amp
 
 Then run `amp-run` from `amp/`. Qt Bridge for Rust comes from crates.io, so there's nothing to install for it.
 
-## From handshake to music playing
+## From WatchState to music playing
 
 ```mermaid
 sequenceDiagram
@@ -181,7 +181,7 @@ sequenceDiagram
   participant Srv as snapserver
   participant Spk as sound card (cpal)
 
-  M->>Svc: Handshake(host, port)
+  M->>Svc: WatchState(host, port)
   Svc->>Svc: stop the current stream, speaker goes silent
   Svc->>C: connect(host, port)
   C->>Srv: TCP connect
@@ -189,7 +189,7 @@ sequenceDiagram
   C-->>Svc: Ok
   Svc->>Svc: make it the current stream
   Svc->>St: save snapserver address
-  Svc-->>M: success: true
+  Svc-->>M: state stream, first message is the current state
 
   loop while connected
     Srv->>C: audio chunks + time sync

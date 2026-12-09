@@ -7,25 +7,17 @@ option csharp_namespace = "Amplify.Amp";
 import "google/protobuf/empty.proto";
 
 service AmpService {
-	rpc Handshake(HandshakeRequest) returns (HandshakeResponse);
-	rpc MonitorState(MonitorStateRequest) returns (stream MonitorStateResponse);
+	rpc WatchState(WatchStateRequest) returns (stream WatchStateResponse);
 	rpc SetVolume(SetVolumeRequest) returns (SetVolumeResponse);
 }
 
-message HandshakeRequest
+message WatchStateRequest
 {
 	string snapcast_host = 1;
 	uint32 snapcast_port = 2;
 }
 
-message HandshakeResponse 
-{
-	bool success = 1;
-	optional string error = 2;
-}
-
-message MonitorStateRequest { }
-message MonitorStateResponse {
+message WatchStateResponse {
 	float volume_db = 1;
 }
 

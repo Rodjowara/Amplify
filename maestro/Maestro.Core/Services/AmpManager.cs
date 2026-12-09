@@ -28,7 +28,7 @@ public class AmpManager : IAmpManager, IDisposable
 
         Added?.Invoke(connection);
 
-        _ = connection.MonitorStateAsync();
+        _ = connection.WatchStateAsync();
 
         return Task.CompletedTask;
     }

@@ -26,6 +26,8 @@ public class MaestroException : Exception
     private static ErrorCode ToErrorCode(StatusCode status) => status switch
     {
         StatusCode.Unavailable => ErrorCode.AMP_Unreachable,
+        // The amp is up but could not do what was asked, e.g. it could not reach our snapserver.
+        StatusCode.FailedPrecondition => ErrorCode.AMP_Unexpected,
         StatusCode.DeadlineExceeded => ErrorCode.AMP_Timeout,
         _ => ErrorCode.Unknown,
     };
