@@ -19,15 +19,6 @@ Item {
     readonly property real minVolumeDb: -60
     readonly property real maxVolumeDb: 0
     readonly property real volumeStepDb: 0.3
-    readonly property int maxVolumePercent: 100
-
-    function percentToDb(percent: real): real {
-        return root.minVolumeDb + percent / root.maxVolumePercent * (root.maxVolumeDb - root.minVolumeDb)
-    }
-
-    function dbToPercent(db: real): int {
-        return Math.round((db - root.minVolumeDb) / (root.maxVolumeDb - root.minVolumeDb) * root.maxVolumePercent)
-    }
 
     signal removeRequested()
 
@@ -132,9 +123,9 @@ Item {
                         from: root.minVolumeDb
                         to: root.maxVolumeDb
                         stepSize: root.volumeStepDb
-                        value: root.amp ? root.percentToDb(root.amp.volume) : root.minVolumeDb
+                        value: root.amp ? root.amp.volumeDb : root.minVolumeDb
                         Layout.fillWidth: true
-                        onMoved: root.amp.setVolume(root.dbToPercent(value))
+                        onMoved: root.amp.setVolume(value)
                     }
 
                     // TODO(#37, #38): mute and solo the amp.

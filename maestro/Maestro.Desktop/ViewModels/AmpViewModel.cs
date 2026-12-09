@@ -23,17 +23,17 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
         private set { if (_isOnline == value) return; _isOnline = value; OnPropertyChanged(); }
     }
 
-    private uint _volume;
-    public uint Volume { 
-        get => _volume; 
-        private set { if (_volume == value) return; _volume = value; OnPropertyChanged(); } 
+    private float _volumeDb;
+    public float VolumeDb { 
+        get => _volumeDb; 
+        private set { if (_volumeDb == value) return; _volumeDb = value; OnPropertyChanged(); } 
     }
 
     internal AmpViewModel(AmpConnection connection)
     {
         _connection = connection;
 
-        _volumeThrottle = new Throttle(() => _connection.SetVolumeAsync(Volume));
+        _volumeThrottle = new Throttle(() => _connection.SetVolumeAsync(VolumeDb));
 
         _connection.StateChanged += OnStateChanged;
     }
@@ -43,9 +43,9 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
         _connection.StateChanged -= OnStateChanged;
     }
 
-    public void SetVolume(uint volume)
+    public void SetVolume(float volumeDb)
     {
-        Volume = volume;
+        VolumeDb = volumeDb;
         _volumeThrottle.Execute();
     }
 
@@ -53,7 +53,7 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
     {
         IsOnline = state.IsOnline;
 
-        if (state.Volume != null) Volume = state.Volume.Value;
+        if (state.VolumeDb != null) VolumeDb = state.VolumeDb.Value;
     }
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)

@@ -26,10 +26,10 @@ message HandshakeResponse
 
 message MonitorStateRequest { }
 message MonitorStateResponse {
-	uint32 volume = 1;
+	float volume_db = 1;
 }
 
 message SetVolumeRequest {
-	uint32 volume = 1;
+	float volume_db = 1;
 }
 message SetVolumeResponse {}

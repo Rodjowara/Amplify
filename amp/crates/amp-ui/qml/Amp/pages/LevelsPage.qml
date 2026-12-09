@@ -14,8 +14,6 @@ Item {
     readonly property real minVolumeDb: -60
     readonly property real maxVolumeDb: 0
     readonly property real volumeStepDb: 0.3
-    readonly property int maxVolumePercent: 100
-    readonly property int tenthsPerDb: 10
 
     readonly property var sliders: [
         { label: qsTr("Gain"), from: -12, to: 12, value: 0, stepSize: 0.1, unit: " dB", isGain: true},
@@ -23,17 +21,8 @@ Item {
         { label: qsTr("Crossover"), from: 40, to: 250, value: 120, stepSize: 1, fineStepSize: 0.1, unit: " Hz" }
     ]
 
-    function percentToDb(percent: real): real {
-        return root.minVolumeDb + (percent / root.maxVolumePercent) * (root.maxVolumeDb - root.minVolumeDb)
-    }
-
-    function dbToPercent(db: real): int {
-        const normalized = (db - root.minVolumeDb) / (root.maxVolumeDb - root.minVolumeDb)
-        return Math.round(normalized * root.maxVolumePercent)
-    }
-
     function gainDbtoTenths(gainDb: real): int {
-        return Math.round(gainDb * root.tenthsPerDb)
+        return Math.round(gainDb * 10)
     }
 
     GridLayout {
@@ -46,7 +35,7 @@ Item {
         AmpLabeledSlider {
             id: volumeSlider
 
-            readonly property int backendVolumePercent: root.backend.volumePercent
+            readonly property real backendVolumeDb: root.backend.volumeDb
             property bool initialized: false
 
             label: qsTr("Volume")
@@ -58,14 +47,14 @@ Item {
             Layout.preferredWidth: 1
 
             Component.onCompleted: {
-                value = root.percentToDb(backendVolumePercent)
+                value = backendVolumeDb
                 initialized = true
             }
-            onBackendVolumePercentChanged: {
-                if (initialized && root.dbToPercent(value) !== backendVolumePercent)
-                    value = root.percentToDb(backendVolumePercent)
+            onBackendVolumeDbChanged: {
+                if (initialized && value !== backendVolumeDb)
+                    value = backendVolumeDb
             }
-            onMoved: root.backend.volumePercent = root.dbToPercent(value)
+            onMoved: root.backend.volumeDb = value
         }
 
         Repeater {

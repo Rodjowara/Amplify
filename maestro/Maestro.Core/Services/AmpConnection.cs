@@ -94,7 +94,7 @@ public class AmpConnection : IDisposable
                     var state = new AmpState
                     {
                         IsOnline = true,
-                        Volume = response.Volume
+                        VolumeDb = response.VolumeDb
                     };
 
                     StateChanged?.Invoke(state);
@@ -110,11 +110,11 @@ public class AmpConnection : IDisposable
         }
     }
 
-    public async Task SetVolumeAsync(uint volume, CancellationToken ct = default)
+    public async Task SetVolumeAsync(float volumeDb, CancellationToken ct = default)
     {
         var request = new SetVolumeRequest()
         {
-            Volume = volume
+            VolumeDb = volumeDb
         };
 
         await _client.SetVolumeAsync(request, deadline: Deadline, cancellationToken: ct);

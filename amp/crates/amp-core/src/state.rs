@@ -19,8 +19,9 @@ impl Default for Channels {
     }
 }
 
-pub const MAX_VOLUME_PERCENT: u8 = 100;
-const DEFAULT_VOLUME_PERCENT: u8 = 50;
+pub const MAX_VOLUME_DB: f32 = 0.0;
+pub const MIN_VOLUME_DB: f32 = -60.0;
+const DEFAULT_VOLUME_DB: f32 = -30.0;
 
 pub const MAX_GAIN_TENTHS_DB: i16 = 120;
 pub const MIN_GAIN_TENTHS_DB: i16 = -120;
@@ -37,8 +38,7 @@ const DEFAULT_EQ_GAIN_DB: i8 = 0;
 
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
-    pub volume_percent: u8,
-    pub volume_percent_maestro: u8,
+    pub volume_db: f32,
     pub gain_tenths_db: i16,
     pub eq_gains_db: [i8; EQ_BAND_COUNT],
     pub muted: bool,
@@ -51,20 +51,11 @@ pub struct AmpState {
 }
 
 impl AmpState {
-    pub fn set_volume(&mut self, volume_percent: u32) -> Result<(), String> {
-        self.volume_percent = u8::try_from(volume_percent)
-            .ok()
-            .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
-            .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
-        self.notify_listeners();
-        Ok(())
-    }
-
-    pub fn set_volume_maestro(&mut self, volume_percent: u32) -> Result<(), String> {
-        self.volume_percent_maestro = u8::try_from(volume_percent)
-            .ok()
-            .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
-            .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
+    pub fn set_volume_db(&mut self, volume_db: f32) -> Result<(), String> {
+        if !(MIN_VOLUME_DB..=MAX_VOLUME_DB).contains(&volume_db) {
+            return Err(format!("volume must be between {MIN_VOLUME_DB} and {MAX_VOLUME_DB} dB"));
+        }
+        self.volume_db = volume_db;
         self.notify_listeners();
         Ok(())
     }
@@ -152,8 +143,7 @@ impl AmpState {
 impl Default for AmpState {
     fn default() -> Self {
         Self { snapserver: None, 
-            volume_percent_maestro: DEFAULT_VOLUME_PERCENT, 
-            volume_percent: DEFAULT_VOLUME_PERCENT, 
+            volume_db: DEFAULT_VOLUME_DB, 
             gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
             eq_gains_db: [DEFAULT_EQ_GAIN_DB; EQ_BAND_COUNT],
             phase: false, 

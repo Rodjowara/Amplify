@@ -98,7 +98,7 @@ impl AmpService for MaestroService {
                 state.write().expect("state lock poisoned").set_maestro_connected(true);
                 state_changes.mark_unchanged();
                 let response = MonitorStateResponse {
-                    volume: state.read().expect("state lock poisoned").volume_percent.into(),
+                    volume_db: state.read().expect("state lock poisoned").volume_db,
                 };
                 if sender.send(Ok(response)).await.is_err() {
                     break;
@@ -121,7 +121,7 @@ impl AmpService for MaestroService {
         self.state
             .write()
             .expect("state lock poisoned")
-            .set_volume_maestro(request.into_inner().volume)
+            .set_volume_db(request.into_inner().volume_db)
             .map_err(Status::invalid_argument)?;
 
         Ok(Response::new(SetVolumeResponse {}))

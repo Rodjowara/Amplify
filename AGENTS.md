@@ -12,7 +12,7 @@
 - No tutorial READMEs or `examples/` demos unless asked.
 - Use clear variable names that say what they're for. Abbreviate only when it's really obvious.
 - Changes to `../shared/` affect both Amp and Maestro.
-- No magic numbers
+- No magic numbers, unless it is extremely clear what the number is (e.g. `volumeTenthsDb / 10`).
 
 ## Git
 - Never commit, push or force-push unless asked.

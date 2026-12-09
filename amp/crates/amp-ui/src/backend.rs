@@ -52,7 +52,7 @@ impl AmpBackend {
 
 #[qobject(NoQmlElement)]
 impl AmpBackend {
-    qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
+    qproperty!("volumeDb", Read = volume_db, Write = set_volume_db, Notify = state_changed);
     qproperty!("gainTenthsDb", Read = gain_tenths_db, Write = set_gain_tenths_db, Notify = state_changed);
     qproperty!("delayMsec", Read = delay_msec, Write = set_delay_msec, Notify = state_changed);
     qproperty!("phase", Read = phase, Write = set_phase, Notify = state_changed);
@@ -63,12 +63,12 @@ impl AmpBackend {
     qproperty!("rightChannel", Read = right_channel, Write = set_right_channel, Notify = state_changed);
     qproperty!("wooferChannel", Read = woofer_channel, Write = set_woofer_channel, Notify = state_changed);
 
-    fn volume_percent(&self) -> u8 {
-        self.state.read().expect("state lock poisoned").volume_percent
+    fn volume_db(&self) -> f32 {
+        self.state.read().expect("state lock poisoned").volume_db
     }
 
-    fn set_volume_percent(&mut self, volume_percent: u8) {
-        if let Err(e) = self.state.write().expect("state lock poisoned").set_volume(volume_percent.into()) {
+    fn set_volume_db(&mut self, volume_db: f32) {
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_volume_db(volume_db) {
             eprintln!("failed to set volume: {e}");
         }
     }
