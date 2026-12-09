@@ -123,6 +123,18 @@ public class SidebarViewModel : BaseViewModel, INotifyPropertyChanged, IDisposab
         }
     }
 
+    public void RemoveAmp(string ip)
+    {
+        var amp = Amps.FirstOrDefault(x => x.Ip == ip);
+        if (amp is null)
+            return;
+
+        if (SelectedAmpIp == ip)
+            Navigate("playlist");
+
+        _ = _ampManager.RemoveAsync(amp.Id);
+    }
+
     public void ClearAddAmpError() => SetAddAmpError(null);
 
     private void SetAddAmpError(MaestroException? error)
