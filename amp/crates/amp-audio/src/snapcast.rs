@@ -1,3 +1,4 @@
+
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,6 +20,11 @@ struct Resampler {
 }
 
 impl Resampler {
+    fn reset(&mut self, channels: usize) {
+        self.history = vec![0.0; LOOKAHEAD_FRAMES * channels];
+        self.phase = 0.0;
+    }
+
     fn input_frames_needed(
         &mut self,
         output_frames: usize,
@@ -26,12 +32,22 @@ impl Resampler {
         output_rate: u32,
         stream_channels: usize,
     ) -> usize {
-        if self.history.len() != LOOKAHEAD_FRAMES * stream_channels {
-            self.history = vec![0.0; LOOKAHEAD_FRAMES * stream_channels];
-            self.phase = 0.0;
+        if stream_channels == 0 || stream_rate == 0 || output_rate == 0 {
+            return 0;
         }
+
+        if self.history.len() != LOOKAHEAD_FRAMES * stream_channels {
+            self.reset(stream_channels);
+        }
+
+        if output_frames == 0 {
+            return 0;
+        }
+
         let ratio = stream_rate as f64 / output_rate as f64;
-        (self.phase + output_frames as f64 * ratio).floor() as usize
+        let end_position = self.phase + output_frames as f64 * ratio;
+
+        end_position.floor() as usize
     }
 
     fn resample_into(
@@ -43,26 +59,100 @@ impl Resampler {
         output_channels: usize,
         output_rate: u32,
     ) {
+        if stream_channels == 0 || output_channels == 0 || stream_rate == 0 || output_rate == 0 {
+            output.fill(0.0);
+            self.reset(stream_channels.max(1));
+            return;
+        }
+
+        if input_samples.len() % stream_channels != 0
+            || output.len() % output_channels != 0
+        {
+            output.fill(0.0);
+            self.reset(stream_channels);
+            return;
+        }
+
+        if self.history.len() != LOOKAHEAD_FRAMES * stream_channels {
+            self.reset(stream_channels);
+        }
+
         let output_frames = output.len() / output_channels;
         let input_frames = input_samples.len() / stream_channels;
+
+        if output_frames == 0 {
+            return;
+        }
+
         let ratio = stream_rate as f64 / output_rate as f64;
 
         let source = [&self.history[..], input_samples].concat();
+        let source_frames = source.len() / stream_channels;
 
-        for (out_idx, out_frame) in output.chunks_exact_mut(output_channels).enumerate() {
+        for (out_idx, out_frame) in output
+            .chunks_exact_mut(output_channels)
+            .enumerate()
+        {
             let position = self.phase + out_idx as f64 * ratio;
             let frame_idx = position.floor() as usize;
             let frac = (position - frame_idx as f64) as f32;
-            let first = &source[frame_idx * stream_channels..(frame_idx + 1) * stream_channels];
-            let second =
-                &source[(frame_idx + 1) * stream_channels..(frame_idx + 2) * stream_channels];
+
+            if frame_idx + 1 >= source_frames {
+                let last_start = source_frames.saturating_sub(1) * stream_channels;
+                let last_end = last_start + stream_channels;
+
+                if last_end <= source.len() {
+                    let last = &source[last_start..last_end];
+                    write_interpolated_frame(last, last, 0.0, out_frame);
+                } else {
+                    out_frame.fill(0.0);
+                }
+
+                continue;
+            }
+
+            let first_start = frame_idx * stream_channels;
+            let first_end = first_start + stream_channels;
+            let second_start = first_end;
+            let second_end = second_start + stream_channels;
+
+            let first = &source[first_start..first_end];
+            let second = &source[second_start..second_end];
+
             write_interpolated_frame(first, second, frac, out_frame);
         }
 
         let end_position = self.phase + output_frames as f64 * ratio;
-        self.phase = end_position - input_frames as f64;
-        self.history
-            .copy_from_slice(&source[input_frames * stream_channels..]);
+        let consumed_frames = end_position.floor() as usize;
+
+        self.phase = end_position - consumed_frames as f64;
+
+        let history_start_frame = consumed_frames.min(source_frames);
+        let available_after_start = source_frames - history_start_frame;
+
+        if available_after_start >= LOOKAHEAD_FRAMES {
+            let start = history_start_frame * stream_channels;
+            let end = start + LOOKAHEAD_FRAMES * stream_channels;
+            self.history.copy_from_slice(&source[start..end]);
+        } else {
+            self.history.fill(0.0);
+
+            let available_samples = available_after_start * stream_channels;
+            if available_samples > 0 {
+                let source_start = history_start_frame * stream_channels;
+                let destination_start =
+                    (LOOKAHEAD_FRAMES - available_after_start) * stream_channels;
+
+                self.history[destination_start..]
+                    .copy_from_slice(&source[source_start..]);
+            }
+
+            self.phase = 0.0;
+        }
+
+        if consumed_frames > input_frames {
+            self.reset(stream_channels);
+        }
     }
 }
 
@@ -76,7 +166,11 @@ pub struct SnapcastConnection {
 }
 
 impl SnapcastConnection {
-    pub async fn connect(host: String, port: u16, timeout: Duration) -> Result<Self, String> {
+    pub async fn connect(
+        host: String,
+        port: u16,
+        timeout: Duration,
+    ) -> Result<Self, String> {
         let (handle, mut event_rx) = Self::spawn(host, port);
 
         let wait_for_connect = async {
@@ -84,21 +178,24 @@ impl SnapcastConnection {
                 match event {
                     ClientEvent::Connected { .. } => return Ok(()),
                     ClientEvent::Disconnected { reason } => {
-                        return Err(format!("disconnected: {reason}"))
+                        return Err(format!("disconnected: {reason}"));
                     }
                     _ => {}
                 }
             }
+
             Err("client stopped before connecting".to_string())
         };
 
         let result = tokio::time::timeout(timeout, wait_for_connect)
             .await
             .unwrap_or_else(|_| Err("timed out connecting to the snapserver".into()));
+
         if let Err(error) = result {
             handle.stop().await;
             return Err(error);
         }
+
         println!("Connection to Snapcast server established successfully.");
         Ok(handle)
     }
@@ -111,6 +208,7 @@ impl SnapcastConnection {
         };
 
         let (mut client, event_rx, _audio_rx) = SnapClient::new(client_config);
+
         let command_tx = client.command_sender();
         let time_provider = Arc::clone(&client.time_provider);
         let stream = Arc::clone(&client.stream);
@@ -121,12 +219,24 @@ impl SnapcastConnection {
 
         let watch_stream = Arc::clone(&stream);
         let watch_tx = command_tx.clone();
+
         tokio::spawn(async move {
             while !watch_tx.is_closed() {
-                if watch_stream.lock().expect("stream lock poisoned").chunk_count() > 0 {
+                let has_audio = match watch_stream.lock() {
+                    Ok(stream) => stream.chunk_count() > 0,
+                    Err(_) => {
+                        eprintln!(
+                            "[Snapcast] Stream mutex poisoned; stopping audio watcher."
+                        );
+                        break;
+                    }
+                };
+
+                if has_audio {
                     println!("Receiving audio packets");
                     break;
                 }
+
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
         });
@@ -151,13 +261,39 @@ impl SnapcastConnection {
         output_sample_rate: u32,
         output_channels: u16,
     ) {
-        let output_channels = output_channels as usize;
+        let output_channels = usize::from(output_channels);
+
+        if output_channels == 0
+            || output_sample_rate == 0
+            || output.len() % output_channels != 0
+        {
+            output.fill(0.0);
+            return;
+        }
+
         let output_frames = output.len() / output_channels;
 
-        let server_offset_usec = self.time_provider.lock().expect("time provider lock poisoned").diff_to_server_usec();
-        let server_now_usec = snapcast_proto::time::now_usec() + server_offset_usec;
+        let server_offset_usec = match self.time_provider.lock() {
+            Ok(provider) => provider.diff_to_server_usec(),
+            Err(_) => {
+                output.fill(0.0);
+                eprintln!("[Snapcast] Time provider mutex poisoned.");
+                return;
+            }
+        };
 
-        let mut stream = self.stream.lock().expect("stream lock poisoned");
+        let server_now_usec =
+            snapcast_proto::time::now_usec() + server_offset_usec;
+
+        let mut stream = match self.stream.lock() {
+            Ok(stream) => stream,
+            Err(_) => {
+                output.fill(0.0);
+                eprintln!("[Snapcast] Stream mutex poisoned.");
+                return;
+            }
+        };
+
         let format = stream.format();
         let stream_rate = format.rate();
         let stream_channels = format.channels() as usize;
@@ -165,28 +301,40 @@ impl SnapcastConnection {
 
         if stream_rate == 0 || stream_channels == 0 || bytes_per_frame == 0 {
             output.fill(0.0);
+            self.resampler.reset(stream_channels.max(1));
             return;
         }
 
         if self.callbacks.is_multiple_of(200) {
             eprintln!(
-                "[Snapcast] stream {stream_rate} Hz/{stream_channels} ch, output {output_sample_rate} Hz/{output_channels} ch, dac_latency_usec={dac_latency_usec}, server_offset_usec={server_offset_usec}"
+                "[Snapcast] stream {stream_rate} Hz/{stream_channels} ch, \
+                 output {output_sample_rate} Hz/{output_channels} ch, \
+                 dac_latency_usec={dac_latency_usec}, \
+                 server_offset_usec={server_offset_usec}"
             );
         }
+
         self.callbacks += 1;
+
         let encoding = stream.encoding();
         let bits = format.bits();
 
-        if stream_rate == output_sample_rate && stream_channels == output_channels {
-            let mut raw_bytes = vec![0u8; output_frames * bytes_per_frame];
+        if stream_rate == output_sample_rate
+            && stream_channels == output_channels
+        {
+            self.resampler.reset(stream_channels);
+
+            let mut raw_bytes =
+                vec![0u8; output_frames * bytes_per_frame];
+
             pull_stream_bytes(
                 &mut stream,
-                &mut self.resampler,
                 server_now_usec,
                 dac_latency_usec,
                 &mut raw_bytes,
                 output_frames as u32,
             );
+
             decode_pcm_to_f32(&raw_bytes, encoding, bits, output);
             return;
         }
@@ -197,17 +345,27 @@ impl SnapcastConnection {
             output_sample_rate,
             stream_channels,
         );
-        let mut input_samples = vec![0.0; input_frames * stream_channels];
-        let mut raw_bytes = vec![0u8; input_frames * bytes_per_frame];
+
+        let mut input_samples =
+            vec![0.0; input_frames * stream_channels];
+
+        let mut raw_bytes =
+            vec![0u8; input_frames * bytes_per_frame];
+
         pull_stream_bytes(
             &mut stream,
-            &mut self.resampler,
             server_now_usec,
             dac_latency_usec,
             &mut raw_bytes,
             input_frames as u32,
         );
-        decode_pcm_to_f32(&raw_bytes, encoding, bits, &mut input_samples);
+
+        decode_pcm_to_f32(
+            &raw_bytes,
+            encoding,
+            bits,
+            &mut input_samples,
+        );
 
         self.resampler.resample_into(
             &input_samples,
@@ -227,53 +385,74 @@ impl SnapcastConnection {
 
 fn pull_stream_bytes(
     stream: &mut Stream,
-    resampler: &mut Resampler,
     server_now_usec: i64,
     dac_latency_usec: i64,
     raw_bytes: &mut [u8],
     frames: u32,
 ) {
-    let active =
-        stream.get_player_chunk_or_silence(server_now_usec, dac_latency_usec, raw_bytes, frames);
+    let active = stream.get_player_chunk_or_silence(
+        server_now_usec,
+        dac_latency_usec,
+        raw_bytes,
+        frames,
+    );
+
     if !active && stream.chunk_count() == 0 {
         stream.clear();
-        *resampler = Resampler::default();
     }
 }
 
-fn decode_pcm_to_f32(raw_bytes: &[u8], encoding: SampleEncoding, bits: u16, output: &mut [f32]) {
+fn decode_pcm_to_f32(
+    raw_bytes: &[u8],
+    encoding: SampleEncoding,
+    bits: u16,
+    output: &mut [f32],
+) {
     match (encoding, bits) {
         (SampleEncoding::Float32, _) => {
             let (chunks, _) = raw_bytes.as_chunks::<{ size_of::<f32>() }>();
+
             for (out_sample, chunk) in output.iter_mut().zip(chunks) {
                 *out_sample = f32::from_le_bytes(*chunk);
             }
         }
+
         (SampleEncoding::PcmInt, PCM16_BITS) => {
             let (chunks, _) = raw_bytes.as_chunks::<{ size_of::<i16>() }>();
+
             for (out_sample, chunk) in output.iter_mut().zip(chunks) {
-                *out_sample = i16::from_le_bytes(*chunk) as f32 / i16::MAX as f32;
+                *out_sample =
+                    i16::from_le_bytes(*chunk) as f32 / i16::MAX as f32;
             }
         }
+
         _ => output.fill(0.0),
     }
 }
 
-fn write_interpolated_frame(first: &[f32], second: &[f32], frac: f32, out_frame: &mut [f32]) {
+fn write_interpolated_frame(
+    first: &[f32],
+    second: &[f32],
+    frac: f32,
+    out_frame: &mut [f32],
+) {
     if out_frame.len() == 1 && first.len() > 1 {
         let sum: f32 = first
             .iter()
             .zip(second)
             .map(|(&a, &b)| a + (b - a) * frac)
             .sum();
+
         out_frame[0] = sum / first.len() as f32;
         return;
     }
+
     if first.len() == 1 {
         let sample = first[0] + (second[0] - first[0]) * frac;
         out_frame.fill(sample);
         return;
     }
+
     for (channel, out_sample) in out_frame.iter_mut().enumerate() {
         *out_sample = match (first.get(channel), second.get(channel)) {
             (Some(&a), Some(&b)) => a + (b - a) * frac,
@@ -293,13 +472,19 @@ mod tests {
     const TEST_SAMPLE_VALUE: f32 = 0.25;
     const TEST_TIMEOUT: Duration = Duration::from_secs(3);
     const POLL_INTERVAL: Duration = Duration::from_millis(20);
+
     const RATE_48K: u32 = 48_000;
     const RATE_44K1: u32 = 44_100;
     const RATE_96K: u32 = 96_000;
+
     const CALLBACKS_PER_SECOND: usize = 100;
-    const OUTPUT_FRAMES_PER_CALLBACK: usize = RATE_44K1 as usize / CALLBACKS_PER_SECOND;
+    const OUTPUT_FRAMES_PER_CALLBACK: usize =
+        RATE_44K1 as usize / CALLBACKS_PER_SECOND;
+
     const TEST_OUTPUT_FRAMES: usize = 200;
-    const UPSAMPLE_FACTOR: usize = (RATE_96K / RATE_48K) as usize;
+    const UPSAMPLE_FACTOR: usize =
+        (RATE_96K / RATE_48K) as usize;
+
     const LEFT_SAMPLE_VALUE: f32 = 0.2;
     const RIGHT_SAMPLE_VALUE: f32 = 0.6;
     const FLOAT_EPSILON: f32 = 1e-4;
@@ -309,17 +494,22 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
 
-        let (mut server, _events) = SnapServer::new(ServerConfig::default());
+        let (mut server, _events) =
+            SnapServer::new(ServerConfig::default());
+
         let mut sender = server.add_f32_stream("default").unwrap();
 
         tokio::spawn(async move {
             let _ = server.serve(listener).await;
         });
 
-        let (client, _event_rx) = SnapcastConnection::spawn("127.0.0.1".into(), port);
+        let (client, _event_rx) =
+            SnapcastConnection::spawn("127.0.0.1".into(), port);
 
         tokio::time::timeout(TEST_TIMEOUT, async {
-            let chunk = vec![TEST_SAMPLE_VALUE; TEST_CHUNK_FRAMES * TEST_CHANNELS];
+            let chunk =
+                vec![TEST_SAMPLE_VALUE; TEST_CHUNK_FRAMES * TEST_CHANNELS];
+
             while client.stream.lock().unwrap().chunk_count() == 0 {
                 let _ = sender.send(&chunk).await;
                 tokio::time::sleep(POLL_INTERVAL).await;
@@ -335,7 +525,9 @@ mod tests {
     fn resampler_downsamples_48khz_to_44100hz_without_drift() {
         let mut resampler = Resampler::default();
         let mut total_input_frames = 0;
-        let mut output = vec![0.0; OUTPUT_FRAMES_PER_CALLBACK * TEST_CHANNELS];
+
+        let mut output =
+            vec![0.0; OUTPUT_FRAMES_PER_CALLBACK * TEST_CHANNELS];
 
         for callback_idx in 0..CALLBACKS_PER_SECOND {
             let needed = resampler.input_frames_needed(
@@ -344,8 +536,12 @@ mod tests {
                 RATE_44K1,
                 TEST_CHANNELS,
             );
+
             total_input_frames += needed;
-            let input = vec![TEST_SAMPLE_VALUE; needed * TEST_CHANNELS];
+
+            let input =
+                vec![TEST_SAMPLE_VALUE; needed * TEST_CHANNELS];
+
             resampler.resample_into(
                 &input,
                 TEST_CHANNELS,
@@ -354,9 +550,12 @@ mod tests {
                 TEST_CHANNELS,
                 RATE_44K1,
             );
+
             if callback_idx > 0 {
                 for &sample in &output {
-                    assert!((sample - TEST_SAMPLE_VALUE).abs() < FLOAT_EPSILON);
+                    assert!(
+                        (sample - TEST_SAMPLE_VALUE).abs() < FLOAT_EPSILON
+                    );
                 }
             }
         }
@@ -367,14 +566,24 @@ mod tests {
     #[test]
     fn resampler_upsamples_48khz_mono_to_96khz_stereo() {
         let mut resampler = Resampler::default();
+
         let mono_channels = 1;
         let output_frames = TEST_OUTPUT_FRAMES;
-        let needed =
-            resampler.input_frames_needed(output_frames, RATE_48K, RATE_96K, mono_channels);
+
+        let needed = resampler.input_frames_needed(
+            output_frames,
+            RATE_48K,
+            RATE_96K,
+            mono_channels,
+        );
+
         assert_eq!(needed, output_frames / UPSAMPLE_FACTOR);
 
         let input = vec![TEST_SAMPLE_VALUE; needed * mono_channels];
-        let mut output = vec![0.0; output_frames * TEST_CHANNELS];
+
+        let mut output =
+            vec![0.0; output_frames * TEST_CHANNELS];
+
         resampler.resample_into(
             &input,
             mono_channels,
@@ -384,23 +593,37 @@ mod tests {
             RATE_96K,
         );
 
-        let steady_start = LOOKAHEAD_FRAMES * UPSAMPLE_FACTOR * TEST_CHANNELS;
+        let steady_start =
+            LOOKAHEAD_FRAMES * UPSAMPLE_FACTOR * TEST_CHANNELS;
+
         for &sample in &output[steady_start..] {
-            assert!((sample - TEST_SAMPLE_VALUE).abs() < FLOAT_EPSILON);
+            assert!(
+                (sample - TEST_SAMPLE_VALUE).abs() < FLOAT_EPSILON
+            );
         }
     }
 
     #[test]
     fn resampler_downmixes_stereo_to_mono() {
         let mut resampler = Resampler::default();
+
         let mono_channels = 1;
         let output_frames = TEST_OUTPUT_FRAMES;
-        let needed =
-            resampler.input_frames_needed(output_frames, RATE_48K, RATE_48K, TEST_CHANNELS);
+
+        let needed = resampler.input_frames_needed(
+            output_frames,
+            RATE_48K,
+            RATE_48K,
+            TEST_CHANNELS,
+        );
+
         assert_eq!(needed, output_frames);
 
-        let input = [LEFT_SAMPLE_VALUE, RIGHT_SAMPLE_VALUE].repeat(needed);
+        let input =
+            [LEFT_SAMPLE_VALUE, RIGHT_SAMPLE_VALUE].repeat(needed);
+
         let mut output = vec![0.0; output_frames * mono_channels];
+
         resampler.resample_into(
             &input,
             TEST_CHANNELS,
@@ -410,7 +633,9 @@ mod tests {
             RATE_48K,
         );
 
-        let expected = (LEFT_SAMPLE_VALUE + RIGHT_SAMPLE_VALUE) / TEST_CHANNELS as f32;
+        let expected =
+            (LEFT_SAMPLE_VALUE + RIGHT_SAMPLE_VALUE) / TEST_CHANNELS as f32;
+
         for &sample in &output[LOOKAHEAD_FRAMES..] {
             assert!((sample - expected).abs() < FLOAT_EPSILON);
         }
