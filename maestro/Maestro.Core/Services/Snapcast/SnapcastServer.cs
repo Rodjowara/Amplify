@@ -8,7 +8,7 @@ using System.Net.Sockets;
 namespace Maestro.Core.Services.Snapcast;
 
 // REF: https://github.com/snapcast/snapcast/tree/develop/server
-public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogger<SnapcastServer> logger) : IHostedService, IDisposable
+public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogger<SnapcastServer> logger) : IHostedService
 {
     private const int MillisecondsPerSecond = 1000;
     private const long MicrosecondsPerMillisecond = 1000;
@@ -47,6 +47,11 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
     {
         _cancellation.Cancel();
         _listener.Stop();
+
+        lock (_lock)
+        {
+            _sessions.ForEach(x => x.Dispose());
+        }
 
         return Task.CompletedTask;
     }
@@ -165,18 +170,5 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
                     session.Send(header);
             }
         }
-    }
-
-    public void Dispose()
-    {
-        _cancellation.Cancel();
-        _listener.Stop();
-
-        lock (_lock)
-        {
-            _sessions.ForEach(x => x.Dispose());
-        }
-
-        _cancellation.Dispose();
     }
 }
