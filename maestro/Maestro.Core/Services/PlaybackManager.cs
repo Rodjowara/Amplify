@@ -33,14 +33,10 @@ public class PlaybackManager : IPlaybackManager
         SetPlaying(true);
     }
 
-    public async Task TogglePlayingAsync()
+    public async Task PlayAsync()
     {
         if (_playing)
-        {
-            await _source.PauseAsync();
-            SetPlaying(false);
             return;
-        }
 
         if (_current is not null)
         {
@@ -52,6 +48,15 @@ public class PlaybackManager : IPlaybackManager
         var tracks = await _tracks.GetListAsync();
         if (tracks.Count > 0)
             await PlayAsync(tracks[0]);
+    }
+
+    public async Task PauseAsync()
+    {
+        if (!_playing)
+            return;
+
+        await _source.PauseAsync();
+        SetPlaying(false);
     }
 
     private void OnTrackFinished() => _errors.Run(async () =>

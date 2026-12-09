@@ -39,31 +39,46 @@ public class PlaybackManagerTests
     }
 
     [Fact]
-    public async Task TogglePlaying_AfterLastTrackFinished_StartsFromTop()
+    public async Task PlayAsync_AfterLastTrackFinished_StartsFromTop()
     {
         await AddTracksAsync();
         await _manager.PlayAsync(_second);
         FinishTrack();
         Assert.False(_playing);
 
-        await _manager.TogglePlayingAsync();
+        await _manager.PlayAsync();
 
         VerifyPlayed(_first);
         Assert.True(_playing);
     }
 
     [Fact]
-    public async Task TogglePlaying_WhilePlaying_PausesThenResumes()
+    public async Task PauseThenPlay_PausesThenResumes()
     {
         await AddTracksAsync();
         await _manager.PlayAsync(_first);
 
-        await _manager.TogglePlayingAsync();
+        await _manager.PauseAsync();
         Assert.False(_playing);
         _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
 
-        await _manager.TogglePlayingAsync();
+        await _manager.PlayAsync();
         Assert.True(_playing);
+        _source.Verify(source => source.ResumeAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task PauseAndPlay_CalledTwice_ReachSourceOnce()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+
+        await _manager.PauseAsync();
+        await _manager.PauseAsync();
+        await _manager.PlayAsync();
+        await _manager.PlayAsync();
+
+        _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
         _source.Verify(source => source.ResumeAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 

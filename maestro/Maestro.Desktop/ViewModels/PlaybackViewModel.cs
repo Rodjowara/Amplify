@@ -57,7 +57,7 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
 
     public void PlayTrack(TrackItem item) => _errors.Run(() => _playback.PlayAsync(item.Track));
 
-    public void TogglePlaying() => _errors.Run(_playback.TogglePlayingAsync);
+    public void TogglePlaying() => _errors.Run(() => Playing ? _playback.PauseAsync() : _playback.PlayAsync());
 
     private void OnTrackChanged(Track? track) => TrackTitle = track?.Title ?? "";
 
