@@ -91,8 +91,6 @@ Item {
                         root.backend.delayMsec = value
                     } else if(modelData.label === qsTr("Crossover")) {
                         root.backend.crossoverFreqHz = value
-                    } else if(modelData.label === qsTr("Phase")) {
-                        root.backend.phase = value
                     }
                 }
             }

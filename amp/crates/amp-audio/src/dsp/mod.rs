@@ -1,6 +1,7 @@
 mod gain;
 mod delay;
 mod phase;
+pub mod channels;
 
 use amp_core::state::{AmpState, MAX_VOLUME_PERCENT};
 use gain::Gain;
