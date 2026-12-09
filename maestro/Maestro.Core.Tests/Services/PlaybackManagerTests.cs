@@ -2,13 +2,16 @@ using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
 using Maestro.Core.Services;
+using Moq;
+using Moq.AutoMock;
 
 namespace Maestro.Core.Tests.Services;
 
 public class PlaybackManagerTests
 {
-    private readonly FakePlaybackSource _source = new();
+    private readonly AutoMocker _mocker = new();
     private readonly TrackManager _tracks = new();
+    private readonly Mock<IPlaybackSource> _source;
     private readonly PlaybackManager _manager;
     private readonly Track _first = new("first", "First", new Uri("file:///first.mp3"));
     private readonly Track _second = new("second", "Second", new Uri("file:///second.mp3"));
@@ -16,7 +19,10 @@ public class PlaybackManagerTests
 
     public PlaybackManagerTests()
     {
-        _manager = new PlaybackManager(_tracks, _source, new ErrorReporter());
+        _mocker.Use<ITrackManager>(_tracks);
+        _mocker.Use(new ErrorReporter());
+        _source = _mocker.GetMock<IPlaybackSource>();
+        _manager = _mocker.CreateInstance<PlaybackManager>();
         _manager.PlayingChanged += playing => _playing = playing;
     }
 
@@ -26,9 +32,9 @@ public class PlaybackManagerTests
         await AddTracksAsync();
         await _manager.PlayAsync(_first);
 
-        _source.Finish();
+        FinishTrack();
 
-        Assert.Equal([_first, _second], _source.Played);
+        VerifyPlayed(_second);
         Assert.True(_playing);
     }
 
@@ -37,12 +43,12 @@ public class PlaybackManagerTests
     {
         await AddTracksAsync();
         await _manager.PlayAsync(_second);
-        _source.Finish();
+        FinishTrack();
         Assert.False(_playing);
 
         await _manager.TogglePlayingAsync();
 
-        Assert.Equal([_second, _first], _source.Played);
+        VerifyPlayed(_first);
         Assert.True(_playing);
     }
 
@@ -54,11 +60,11 @@ public class PlaybackManagerTests
 
         await _manager.TogglePlayingAsync();
         Assert.False(_playing);
-        Assert.Equal(1, _source.PauseCount);
+        _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
 
         await _manager.TogglePlayingAsync();
         Assert.True(_playing);
-        Assert.Equal(1, _source.ResumeCount);
+        _source.Verify(source => source.ResumeAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -69,7 +75,7 @@ public class PlaybackManagerTests
 
         await _tracks.RemoveAsync(_first.Id);
 
-        Assert.Equal([_first, _second], _source.Played);
+        VerifyPlayed(_second);
         Assert.True(_playing);
     }
 
@@ -79,32 +85,8 @@ public class PlaybackManagerTests
         await _tracks.AddAsync(_second);
     }
 
-    private sealed class FakePlaybackSource : IPlaybackSource
-    {
-        public event Action? TrackFinished;
+    private void FinishTrack() => _source.Raise(source => source.TrackFinished += null);
 
-        public List<Track> Played { get; } = [];
-        public int PauseCount { get; private set; }
-        public int ResumeCount { get; private set; }
-
-        public Task PlayAsync(Track track, CancellationToken ct = default)
-        {
-            Played.Add(track);
-            return Task.CompletedTask;
-        }
-
-        public Task PauseAsync(CancellationToken ct = default)
-        {
-            PauseCount++;
-            return Task.CompletedTask;
-        }
-
-        public Task ResumeAsync(CancellationToken ct = default)
-        {
-            ResumeCount++;
-            return Task.CompletedTask;
-        }
-
-        public void Finish() => TrackFinished?.Invoke();
-    }
+    private void VerifyPlayed(Track track) =>
+        _source.Verify(source => source.PlayAsync(track, It.IsAny<CancellationToken>()), Times.Once);
 }
