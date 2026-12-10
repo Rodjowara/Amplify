@@ -4,6 +4,7 @@ using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Maestro.Core.Errors;
 using Maestro.Core.Models;
+using System.Data.SqlTypes;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -84,7 +85,20 @@ public class AmpConnection : IDisposable
                     var state = new AmpState
                     {
                         IsOnline = true,
-                        VolumeDb = response.Settings.VolumeDb
+                        Tuning = new AmpTuning
+                        {
+                            VolumeDb = response.Settings.VolumeDb,
+                            GainDb = response.Settings.GainTenthsDb / 10f,
+                            DelayMs = response.Settings.DelayUsec / 1000f,
+                            Phase = response.Settings.Phase,
+                            Muted = response.Settings.Muted,
+                            Left = response.Settings.Left,
+                            Right = response.Settings.Right,
+                            Woofer = response.Settings.Woofer,
+                            Solo = response.Settings.Solo,
+                            CrossoverHz = response.Settings.CrossoverHz,
+                            EqGainsDb = new(response.Settings.EqGainsDb)
+                        }
                     };
 
                     StateChanged?.Invoke(state);
@@ -100,14 +114,24 @@ public class AmpConnection : IDisposable
         }
     }
 
-    public async Task SetVolumeAsync(float volumeDb, CancellationToken ct = default)
+    public async Task SetSettingsAsync(AmpTuning setting, CancellationToken ct = default)
     {
-        var request = new AmpSettings
-        {
-            VolumeDb = volumeDb
-        };
+        var request = new AmpSettings();
 
-        await _client.SetSettingsAsync(request, deadline: Deadline, cancellationToken: ct);
+        if (setting.VolumeDb is { } volumeDb) request.VolumeDb = volumeDb;
+        if (setting.GainDb is { } gainDb) request.GainTenthsDb = (int)(gainDb) * 10;
+        if (setting.DelayMs is { } delayMs) request.DelayUsec = (uint)(delayMs * 1000);
+        if (setting.Phase is { } phase) request.Phase = phase;
+        if (setting.Muted is { } muted) request.Muted = muted;
+        if (setting.Left is { } left) request.Left = left;
+        if (setting.Right is { } right) request.Right = right;
+        if (setting.Woofer is { } woofer) request.Woofer = woofer;
+        if (setting.Solo is { } solo) request.Solo = solo;
+        if (setting.CrossoverHz is { } crossoverHz) request.CrossoverHz = crossoverHz;
+
+        request.EqGainsDb.Add(setting.EqGainsDb);
+
+        await _client.SetSettingsAsync(request, null, Deadline, ct);
     }
 
     private string GetLocalIpAddress()

@@ -4,7 +4,7 @@ namespace Maestro.Desktop.Models;
 
 public class TrackItem
 {
-    internal Track Track { get; }
+    public Track Track{ get; }
     public string Id { get; }
     public string Title { get; }
     public string Artist { get; }
