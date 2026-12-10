@@ -4,13 +4,14 @@ use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_control::proto::amp::amp_service_client::AmpServiceClient;
-use amp_control::proto::amp::{WatchStateRequest, WatchStateResponse};
-use amp_core::state::{MAX_VOLUME_DB, SharedState, SnapserverAddress};
+use amp_control::proto::amp::{AmpSettings, WatchStateRequest, WatchStateResponse};
+use amp_core::state::{MAX_VOLUME_DB, MIN_VOLUME_DB, SharedState, SnapserverAddress};
 use common::*;
 use tonic::Streaming;
 use tonic::transport::Channel;
 
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(5);
+const NO_UPDATE_WAIT: Duration = Duration::from_millis(200);
 
 struct Fixture {
     state: SharedState,
@@ -90,6 +91,25 @@ async fn connects_and_sends_current_volume_and_then_changes() {
     })
     .await
     .expect("still connected");
+}
+
+#[tokio::test]
+async fn does_not_send_back_settings_from_maestro() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let mut stream = watch_state(&mut fixture.client, "127.0.0.1", snap_port as u32).await.unwrap();
+    next_volume(&mut stream).await;
+
+    fixture
+        .client
+        .set_settings(AmpSettings { volume_db: Some(MIN_VOLUME_DB), ..Default::default() })
+        .await
+        .unwrap();
+    assert!(tokio::time::timeout(NO_UPDATE_WAIT, stream.message()).await.is_err());
+    assert_eq!(fixture.state.read().unwrap().volume_db, MIN_VOLUME_DB);
+
+    fixture.state.write().unwrap().set_volume_db(MAX_VOLUME_DB).unwrap();
+    assert_eq!(next_volume(&mut stream).await, MAX_VOLUME_DB);
 }
 
 #[tokio::test]

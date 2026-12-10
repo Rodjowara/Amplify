@@ -39,7 +39,7 @@ impl AmpBackend {
         Self::attach_qobject(&backend);
         let qt_thread = backend.borrow().get_thread_handle();
         state.write().expect("state lock poisoned").change_listeners
-            .push(Box::new(move || qt_thread.invoke_mut(Self::state_changed)));
+            .push(Box::new(move |_| qt_thread.invoke_mut(Self::state_changed)));
         backend
     }
 

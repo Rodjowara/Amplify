@@ -40,6 +40,12 @@ pub const MIN_EQ_GAIN_DB: i8 = -12;
 pub const MAX_EQ_GAIN_DB: i8 = 12;
 const DEFAULT_EQ_GAIN_DB: i8 = 0;
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ChangeSource {
+    Local,
+    Maestro,
+}
+
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_db: f32,
@@ -52,7 +58,9 @@ pub struct AmpState {
     pub delay_usec: u32,
     pub phase: bool,
     pub crossover_hz: f32,
-    pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
+    pub change_listeners: Vec<Box<dyn Fn(ChangeSource) + Send + Sync>>,
+    updating: bool,
+    changed_while_updating: bool,
 }
 
 pub fn check_volume_db(volume_db: f32) -> Result<f32, String> {
@@ -172,9 +180,27 @@ impl AmpState {
         }
     }
 
-    fn notify_listeners(&self) {
+    pub fn update<T>(&mut self, source: ChangeSource, apply: impl FnOnce(&mut Self) -> T) -> T {
+        self.updating = true;
+        let result = apply(self);
+        self.updating = false;
+        if std::mem::take(&mut self.changed_while_updating) {
+            self.notify_listeners_from(source);
+        }
+        result
+    }
+
+    fn notify_listeners(&mut self) {
+        if self.updating {
+            self.changed_while_updating = true;
+        } else {
+            self.notify_listeners_from(ChangeSource::Local);
+        }
+    }
+
+    fn notify_listeners_from(&self, source: ChangeSource) {
         for notify_listener in &self.change_listeners {
-            notify_listener();
+            notify_listener(source);
         }
     }
 }
@@ -191,7 +217,9 @@ impl Default for AmpState {
             solo: false,
             channels: Channels::default(), maestro_connected: false, 
             delay_usec: DEFAULT_DELAY_USEC, 
-            change_listeners: Vec::new() 
+            change_listeners: Vec::new(),
+            updating: false,
+            changed_while_updating: false,
         }
     }
 }
@@ -208,7 +236,7 @@ mod tests {
         let notifications = Arc::new(AtomicUsize::new(0));
         let counter = notifications.clone();
         let mut state = AmpState::default();
-        state.change_listeners.push(Box::new(move || {
+        state.change_listeners.push(Box::new(move |_| {
             counter.fetch_add(1, Ordering::SeqCst);
         }));
 
@@ -217,6 +245,24 @@ mod tests {
 
         assert!(state.muted);
         assert_eq!(notifications.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn update_notifies_listeners_once_with_its_source() {
+        let sources = Arc::new(RwLock::new(Vec::new()));
+        let recorded_sources = sources.clone();
+        let mut state = AmpState::default();
+        state.change_listeners.push(Box::new(move |source| {
+            recorded_sources.write().unwrap().push(source);
+        }));
+
+        state.update(ChangeSource::Maestro, |state| {
+            state.set_muted(true);
+            state.set_solo(true);
+        });
+        state.update(ChangeSource::Maestro, |state| state.set_muted(true));
+
+        assert_eq!(*sources.read().unwrap(), [ChangeSource::Maestro]);
     }
 
     #[test]

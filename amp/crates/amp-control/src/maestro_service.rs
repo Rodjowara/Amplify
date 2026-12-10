@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_audio::snapcast::SnapcastConnection;
-use amp_core::state::{AmpState, Channels, SharedState, SnapserverAddress, check_crossover_hz, check_delay_usec, check_eq_band, check_eq_gain_db, check_gain_tenths_db, check_volume_db};
+use amp_core::state::{AmpState, ChangeSource, Channels, SharedState, SnapserverAddress, check_crossover_hz, check_delay_usec, check_eq_band, check_eq_gain_db, check_gain_tenths_db, check_volume_db};
 use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
@@ -27,8 +27,10 @@ impl MaestroService {
             .write()
             .expect("state lock poisoned")
             .change_listeners
-            .push(Box::new(move || {
-                change_sender.send_replace(());
+            .push(Box::new(move |source| {
+                if source == ChangeSource::Local {
+                    change_sender.send_replace(());
+                }
             }));
         Self { state, slot, handshake_lock: Mutex::new(()), state_changes }
     }
@@ -121,36 +123,39 @@ impl AmpService for MaestroService {
             .map_err(Status::invalid_argument)?;
 
         let mut state = self.state.write().expect("state lock poisoned");
-        if let Some(volume_db) = volume_db {
-            state.set_volume_db(volume_db).map_err(Status::invalid_argument)?;
-        }
-        if let Some(gain_tenths_db) = gain_tenths_db {
-            state.set_gain_tenths_db(gain_tenths_db.into()).map_err(Status::invalid_argument)?;
-        }
-        if let Some(delay_usec) = delay_usec {
-            state.set_delay_usec(delay_usec).map_err(Status::invalid_argument)?;
-        }
-        if let Some(crossover_hz) = crossover_hz {
-            state.set_crossover_hz(crossover_hz).map_err(Status::invalid_argument)?;
-        }
-        for (band, gain_db) in eq_gains_db {
-            state.set_eq_gain_db(band, gain_db).map_err(Status::invalid_argument)?;
-        }
-        if let Some(phase) = settings.phase {
-            state.set_phase(phase);
-        }
-        if let Some(muted) = settings.muted {
-            state.set_muted(muted);
-        }
-        if let Some(solo) = settings.solo {
-            state.set_solo(solo);
-        }
-        let channels = state.channels;
-        state.set_channels(Channels {
-            left: settings.left.unwrap_or(channels.left),
-            right: settings.right.unwrap_or(channels.right),
-            woofer: settings.woofer.unwrap_or(channels.woofer),
-        });
+        state.update(ChangeSource::Maestro, |state| {
+            if let Some(volume_db) = volume_db {
+                state.set_volume_db(volume_db).map_err(Status::invalid_argument)?;
+            }
+            if let Some(gain_tenths_db) = gain_tenths_db {
+                state.set_gain_tenths_db(gain_tenths_db.into()).map_err(Status::invalid_argument)?;
+            }
+            if let Some(delay_usec) = delay_usec {
+                state.set_delay_usec(delay_usec).map_err(Status::invalid_argument)?;
+            }
+            if let Some(crossover_hz) = crossover_hz {
+                state.set_crossover_hz(crossover_hz).map_err(Status::invalid_argument)?;
+            }
+            for (band, gain_db) in eq_gains_db {
+                state.set_eq_gain_db(band, gain_db).map_err(Status::invalid_argument)?;
+            }
+            if let Some(phase) = settings.phase {
+                state.set_phase(phase);
+            }
+            if let Some(muted) = settings.muted {
+                state.set_muted(muted);
+            }
+            if let Some(solo) = settings.solo {
+                state.set_solo(solo);
+            }
+            let channels = state.channels;
+            state.set_channels(Channels {
+                left: settings.left.unwrap_or(channels.left),
+                right: settings.right.unwrap_or(channels.right),
+                woofer: settings.woofer.unwrap_or(channels.woofer),
+            });
+            Ok::<(), Status>(())
+        })?;
 
         Ok(Response::new(SetSettingsResponse {}))
     }
