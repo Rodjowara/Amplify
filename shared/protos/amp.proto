@@ -8,7 +8,7 @@ import "google/protobuf/empty.proto";
 
 service AmpService {
 	rpc WatchState(WatchStateRequest) returns (stream WatchStateResponse);
-	rpc UpdateSettings(AmpSettings) returns (UpdateSettingsResponse);
+	rpc SetSettings(AmpSettings) returns (SetSettingsResponse);
 }
 
 message WatchStateRequest
@@ -35,4 +35,4 @@ message WatchStateResponse {
 	AmpSettings settings = 1;
 }
 
-message UpdateSettingsResponse {}
+message SetSettingsResponse {}

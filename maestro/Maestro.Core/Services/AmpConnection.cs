@@ -107,7 +107,7 @@ public class AmpConnection : IDisposable
             VolumeDb = volumeDb
         };
 
-        await _client.UpdateSettingsAsync(request, deadline: Deadline, cancellationToken: ct);
+        await _client.SetSettingsAsync(request, deadline: Deadline, cancellationToken: ct);
     }
 
     private string GetLocalIpAddress()

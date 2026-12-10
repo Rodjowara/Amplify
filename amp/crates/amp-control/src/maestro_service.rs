@@ -7,7 +7,7 @@ use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, UpdateSettingsResponse, WatchStateRequest, WatchStateResponse};
+use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, SetSettingsResponse, WatchStateRequest, WatchStateResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const MONITOR_BUFFER_SIZE: usize = 1;
@@ -104,10 +104,10 @@ impl AmpService for MaestroService {
         Ok(Response::new(ReceiverStream::new(receiver)))
     }
 
-    async fn update_settings(
+    async fn set_settings(
         &self,
         request: Request<AmpSettings>,
-    ) -> Result<Response<UpdateSettingsResponse>, Status> {
+    ) -> Result<Response<SetSettingsResponse>, Status> {
         let settings = request.into_inner();
         let volume_db = settings.volume_db.map(check_volume_db).transpose().map_err(Status::invalid_argument)?;
         let gain_tenths_db = settings.gain_tenths_db.map(check_gain_tenths_db).transpose().map_err(Status::invalid_argument)?;
@@ -152,7 +152,7 @@ impl AmpService for MaestroService {
             woofer: settings.woofer.unwrap_or(channels.woofer),
         });
 
-        Ok(Response::new(UpdateSettingsResponse {}))
+        Ok(Response::new(SetSettingsResponse {}))
     }
 }
 
