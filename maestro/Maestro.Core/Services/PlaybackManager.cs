@@ -6,102 +6,122 @@ namespace Maestro.Core.Services;
 
 public class PlaybackManager : IPlaybackManager
 {
-    private readonly ITrackManager _tracks;
     private readonly IPlaybackSource _source;
     private readonly ErrorReporter _errors;
-
-    private Track? _current;
-    private bool _playing;
+    private readonly List<Track> _queue = [];
 
     public event Action<Track?>? TrackChanged;
     public event Action<bool>? PlayingChanged;
 
+    private Track? _current;
+    private Track? Current
+    {
+        get => _current;
+        set
+        {
+            if (_current == value)
+                return;
+            _current = value;
+            TrackChanged?.Invoke(value);
+        }
+    }
+
+    private bool _playing;
+    private bool Playing
+    {
+        get => _playing;
+        set
+        {
+            if (_playing == value)
+                return;
+            _playing = value;
+            PlayingChanged?.Invoke(value);
+        }
+    }
+
     public PlaybackManager(ITrackManager tracks, IPlaybackSource source, ErrorReporter errors)
     {
-        _tracks = tracks;
         _source = source;
         _errors = errors;
 
-        _source.TrackFinished += OnTrackFinished;
-        _tracks.TrackRemoved += OnTrackRemoved;
+        tracks.TrackAdded += _queue.Add;
+        tracks.TrackRemoved += OnTrackRemoved;
+        _source.TrackFinished += () => _errors.Run(() => PlayNextAsync(NextAfterCurrent()));
     }
 
     public async Task PlayAsync(Track track)
     {
         await _source.PlayAsync(track);
-        SetCurrent(track);
-        SetPlaying(true);
+        Current = track;
+        Playing = true;
     }
 
     public async Task PlayAsync()
     {
-        if (_playing)
+        if (Playing)
             return;
 
-        if (_current is not null)
+        if (Current is not null)
         {
             await _source.ResumeAsync();
-            SetPlaying(true);
+            Playing = true;
             return;
         }
 
-        var tracks = await _tracks.GetListAsync();
-        if (tracks.Count > 0)
-            await PlayAsync(tracks[0]);
+        if (_queue.Count > 0)
+            await PlayAsync(_queue[0]);
     }
 
     public async Task PauseAsync()
     {
-        if (!_playing)
+        if (!Playing)
             return;
 
         await _source.PauseAsync();
-        SetPlaying(false);
+        Playing = false;
     }
 
-    private void OnTrackFinished() => _errors.Run(async () =>
+    private void OnTrackRemoved(Track track)
     {
-        var finished = _current;
-        SetPlaying(false);
-        SetCurrent(null);
-        if (finished is null)
-            return;
+        var wasCurrent = track.Id == Current?.Id;
+        var next = wasCurrent ? NextAfterCurrent() : null;
+        _queue.RemoveAll(queued => queued.Id == track.Id);
 
-        var next = await _tracks.GetNextAsync(finished.Id);
-        if (next is not null)
-            await PlayAsync(next);
-    });
+        if (wasCurrent)
+            _errors.Run(() => PlayNextAsync(next));
+    }
 
-    private void OnTrackRemoved(Track track, int index) => _errors.Run(async () =>
+    private Track? NextAfterCurrent()
     {
-        if (track.Id != _current?.Id)
-            return;
+        var currentIndex = _queue.FindIndex(queued => queued.Id == Current?.Id);
+        if (currentIndex < 0 || currentIndex + 1 >= _queue.Count)
+            return null;
+        return _queue[currentIndex + 1];
+    }
 
-        var tracks = await _tracks.GetListAsync();
-        if (index < tracks.Count)
+    private async Task PlayNextAsync(Track? next)
+    {
+        if (next is null)
         {
-            await PlayAsync(tracks[index]);
+            await StopAsync();
             return;
         }
 
-        await _source.PauseAsync();
-        SetPlaying(false);
-        SetCurrent(null);
-    });
-
-    private void SetCurrent(Track? track)
-    {
-        if (_current == track)
-            return;
-        _current = track;
-        TrackChanged?.Invoke(track);
+        try
+        {
+            await PlayAsync(next);
+        }
+        catch
+        {
+            await StopAsync();
+            throw;
+        }
     }
 
-    private void SetPlaying(bool playing)
+    private async Task StopAsync()
     {
-        if (_playing == playing)
-            return;
-        _playing = playing;
-        PlayingChanged?.Invoke(playing);
+        await _source.PauseAsync();
+        Current = null;
+        Playing = false;
     }
 }

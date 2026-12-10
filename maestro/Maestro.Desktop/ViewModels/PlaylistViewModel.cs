@@ -61,7 +61,7 @@ public class PlaylistViewModel : BaseViewModel, IDisposable
 
     private void OnTrackAdded(Track track) => Tracks.Add(new TrackItem(track));
 
-    private void OnTrackRemoved(Track track, int index)
+    private void OnTrackRemoved(Track track)
     {
         foreach (var item in Tracks.Where(x => x.Id == track.Id).ToList())
             Tracks.Remove(item);

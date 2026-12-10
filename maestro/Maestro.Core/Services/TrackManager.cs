@@ -9,7 +9,7 @@ public class TrackManager : ITrackManager
     private readonly List<Track> _tracks = new();
 
     public event Action<Track>? TrackAdded;
-    public event Action<Track, int>? TrackRemoved;
+    public event Action<Track>? TrackRemoved;
 
     public Task<List<Track>> GetListAsync()
     {
@@ -30,26 +30,15 @@ public class TrackManager : ITrackManager
     // TODO: we use string id we got from spotify, but myb it would be better to use Guid?
     public Task RemoveAsync(string id)
     {
-        var index = _tracks.FindIndex(x => x.Id == id);
-        if (index >= 0)
+        var track = _tracks.Find(x => x.Id == id);
+        if (track is not null)
         {
-            var track = _tracks[index];
-            _tracks.RemoveAt(index);
+            _tracks.Remove(track);
 
-            TrackRemoved?.Invoke(track, index);
+            TrackRemoved?.Invoke(track);
         }
 
         return Task.CompletedTask;
-    }
-
-    public Task<Track?> GetNextAsync(string currentId)
-    {
-        var currentIndex = _tracks.FindIndex(x => x.Id == currentId);
-        var nextIndex = currentIndex + 1;
-        if (currentIndex < 0 || nextIndex >= _tracks.Count)
-            return Task.FromResult<Track?>(null);
-
-        return Task.FromResult<Track?>(_tracks[nextIndex]);
     }
 
     internal void ValidateTrack(Track track)

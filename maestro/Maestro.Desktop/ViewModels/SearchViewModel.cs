@@ -124,7 +124,7 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged, IDisposabl
 
     private void OnTrackAdded(Track track) => SetInPlaylist(track.Id, true);
 
-    private void OnTrackRemoved(Track track, int index) => SetInPlaylist(track.Id, false);
+    private void OnTrackRemoved(Track track) => SetInPlaylist(track.Id, false);
 
     private void SetInPlaylist(string id, bool inPlaylist)
     {
