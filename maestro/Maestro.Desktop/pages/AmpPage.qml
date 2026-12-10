@@ -10,7 +10,7 @@ Item {
 
     property var amp
 
-    readonly property bool ampOnline: !!root.amp && root.amp.isOnline
+    readonly property bool ampOnline: root.amp.isOnline
     readonly property int maxContentWidth: 640
     readonly property int eqSliderHeight: 160
     readonly property var eqBands: ["31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz"]
@@ -50,7 +50,7 @@ Item {
                 }
 
                 Label {
-                    text: root.amp ? root.amp.name : ""
+                    text: root.amp.name
                     color: Theme.colors.text
                     font.pixelSize: Theme.fontSize.large
                     font.bold: true
@@ -89,26 +89,34 @@ Item {
                         text: qsTr("Channel assignment")
                     }
 
-                    // TODO(#34): send the selected channels to the amp.
                     RowLayout {
                         spacing: Theme.spacing.small
 
-                        Repeater {
-                            model: [
-                                { label: qsTr("Left"), selected: true },
-                                { label: qsTr("Right"), selected: true },
-                                { label: qsTr("Woofer"), selected: false },
-                            ]
+                        AmplifyButton {
+                            text: qsTr("Left")
+                            checkable: true
+                            checked: root.amp.left
+                            implicitHeight: Theme.size.compactControlHeight
+                            horizontalPadding: Theme.spacing.large
+                            onToggled: root.amp.setLeft(checked)
+                        }
 
-                            AmplifyButton {
-                                required property var modelData
+                        AmplifyButton {
+                            text: qsTr("Right")
+                            checkable: true
+                            checked: root.amp.right
+                            implicitHeight: Theme.size.compactControlHeight
+                            horizontalPadding: Theme.spacing.large
+                            onToggled: root.amp.setRight(checked)
+                        }
 
-                                text: modelData.label
-                                checkable: true
-                                checked: modelData.selected
-                                implicitHeight: Theme.size.compactControlHeight
-                                horizontalPadding: Theme.spacing.large
-                            }
+                        AmplifyButton {
+                            text: qsTr("Woofer")
+                            checkable: true
+                            checked: root.amp.woofer
+                            implicitHeight: Theme.size.compactControlHeight
+                            horizontalPadding: Theme.spacing.large
+                            onToggled: root.amp.setWoofer(checked)
                         }
                     }
                 }
@@ -123,24 +131,26 @@ Item {
                         from: root.minVolumeDb
                         to: root.maxVolumeDb
                         stepSize: root.volumeStepDb
-                        value: root.amp ? root.amp.volumeDb : root.minVolumeDb
+                        value: root.amp.volumeDb
                         Layout.fillWidth: true
                         onMoved: root.amp.setVolume(value)
                     }
 
-                    // TODO(#37, #38): mute and solo the amp.
                     AmplifyCheckBox {
                         text: qsTr("Mute")
+                        checked: root.amp.muted
                         Layout.alignment: Qt.AlignBottom
+                        onToggled: root.amp.setMuted(checked)
                     }
 
                     AmplifyCheckBox {
                         text: qsTr("Solo")
+                        checked: root.amp.solo
                         Layout.alignment: Qt.AlignBottom
+                        onToggled: root.amp.setSolo(checked)
                     }
                 }
 
-                // TODO(#239): send gain, delay, phase and crossover to the amp.
                 RowLayout {
                     spacing: Theme.spacing.large
                     Layout.fillWidth: true
@@ -151,8 +161,9 @@ Item {
                         from: -12
                         to: 12
                         stepSize: 0.1
-                        value: 0
+                        value: root.amp.gainDb
                         Layout.fillWidth: true
+                        onMoved: root.amp.setGain(value)
                     }
 
                     TuningSlider {
@@ -161,7 +172,9 @@ Item {
                         from: 0
                         to: 30
                         stepSize: 0.02
+                        value: root.amp.delayMs
                         Layout.fillWidth: true
+                        onMoved: root.amp.setDelay(value)
                     }
                 }
 
@@ -176,8 +189,9 @@ Item {
                         to: 250
                         stepSize: 1
                         fineStepSize: 0.1
-                        value: 120
+                        value: root.amp.crossoverHz
                         Layout.fillWidth: true
+                        onMoved: root.amp.setCrossoverFrequency(value)
                     }
 
                     ColumnLayout {
@@ -195,17 +209,20 @@ Item {
                                 text: "0°"
                                 checkable: true
                                 autoExclusive: true
-                                checked: true
+                                checked: !root.amp.phase
                                 implicitHeight: Theme.size.compactControlHeight
                                 horizontalPadding: Theme.spacing.large
+                                onToggled: root.amp.setPhase(!checked)
                             }
 
                             AmplifyButton {
                                 text: "180°"
                                 checkable: true
                                 autoExclusive: true
+                                checked: root.amp.phase
                                 implicitHeight: Theme.size.compactControlHeight
                                 horizontalPadding: Theme.spacing.large
+                                onToggled: root.amp.setPhase(checked)
                             }
                         }
                     }
@@ -219,18 +236,18 @@ Item {
                         text: qsTr("Equalizer")
                     }
 
-                    // TODO(#40): send the EQ bands to the amp.
                     RowLayout {
                         spacing: Theme.spacing.small
                         Layout.fillWidth: true
 
                         Repeater {
-                            model: root.eqBands
+                            model: root.amp.eqBands
 
                             ColumnLayout {
                                 id: band
 
-                                required property string modelData
+                                required property var item
+                                required property int index
 
                                 spacing: Theme.spacing.small
                                 Layout.fillWidth: true
@@ -250,13 +267,14 @@ Item {
                                     from: root.eqMinGainDb
                                     to: root.eqMaxGainDb
                                     stepSize: 1
-                                    value: 0
+                                    value: band.item.gainDb
                                     Layout.preferredHeight: root.eqSliderHeight
                                     Layout.alignment: Qt.AlignHCenter
+                                    onMoved: band.item.setGain(Math.round(value))
                                 }
 
                                 Label {
-                                    text: band.modelData
+                                    text: root.eqBands[band.index]
                                     color: band.enabled ? Theme.colors.textSubtle : Theme.colors.disabledText
                                     font.pixelSize: Theme.fontSize.small
                                     horizontalAlignment: Text.AlignHCenter
@@ -280,7 +298,7 @@ Item {
         }
 
         Label {
-            text: qsTr("Remove %1 from Maestro?").arg(root.amp ? root.amp.name : "")
+            text: qsTr("Remove %1 from Maestro?").arg(root.amp.name)
             color: Theme.colors.textMuted
             font.pixelSize: Theme.fontSize.normal
             wrapMode: Text.WordWrap

@@ -83,9 +83,12 @@ ApplicationWindow {
                     playback: playback
                 }
                 SettingsPage { spotify: spotify }
-                AmpPage {
-                    amp: nav.selectedAmp
-                    onRemoveRequested: nav.removeAmp(nav.selectedAmpIp)
+                Loader {
+                    active: !!nav.selectedAmp
+                    sourceComponent: AmpPage {
+                        amp: nav.selectedAmp
+                        onRemoveRequested: nav.removeAmp(nav.selectedAmpIp)
+                    }
                 }
                 DebugPage {
                     spotify: spotify

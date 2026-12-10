@@ -33,6 +33,7 @@
     <None Include="Main.qml" />
     <Compile Include="Utils\Throttle.cs" />
     <Compile Include="ViewModels\AmpViewModel.cs" />
+    <Compile Include="ViewModels\EqBandViewModel.cs" />
     <Compile Include="ViewModels\ErrorViewModel.cs" />
     <Compile Include="ViewModels\PlaybackViewModel.cs" />
     <Compile Include="ViewModels\SidebarViewModel.cs" />
