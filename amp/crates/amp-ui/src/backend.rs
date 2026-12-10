@@ -58,6 +58,7 @@ impl AmpBackend {
     qproperty!("phase", Read = phase, Write = set_phase, Notify = state_changed);
     qproperty!("maestroConnected", Read = maestro_connected, Notify = state_changed);
     qproperty!("muted", Read = muted, Write = set_muted, Notify = state_changed);
+    qproperty!("solo", Read = solo, Write = set_solo, Notify = state_changed);
     qproperty!("leftChannel", Read = left_channel, Write = set_left_channel, Notify = state_changed);
     qproperty!("rightChannel", Read = right_channel, Write = set_right_channel, Notify = state_changed);
     qproperty!("wooferChannel", Read = woofer_channel, Write = set_woofer_channel, Notify = state_changed);
@@ -90,6 +91,39 @@ impl AmpBackend {
         if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_usec(delay_msec * 1_000) {
             eprintln!("failed to set delay: {e}");
         }
+    }
+
+    fn solo(&self) -> bool {
+        self.state.read().expect("state lock poisoned").solo
+    }
+
+    fn set_solo(&mut self, solo: bool) {
+        self.state.write().expect("state lock poisoned").set_solo(solo);
+    }
+
+    #[qslot]
+    fn set_eq_gain_db(&mut self, band: i32, gain_db: f64) {
+        let Ok(band) = usize::try_from(band) else {
+            eprintln!("failed to set equalizer gain: invalid band {band}");
+            return;
+        };
+        if !gain_db.is_finite() {
+            eprintln!("failed to set equalizer gain: {gain_db} is not a valid gain");
+            return;
+        }
+        let gain = gain_db.round() as i32;
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_eq_gain_db(band, gain) {
+            eprintln!("failed to set equalizer gain: {e}");
+        }
+    }
+
+    #[qslot]
+    fn eq_gain_db(&self, band: i32) -> i32 {
+        usize::try_from(band)
+            .ok()
+            .and_then(|band| self.state.read().expect("state lock poisoned").eq_gains_db.get(band).copied())
+            .map(i32::from)
+            .unwrap_or_default()
     }
 
     fn phase(&self) -> bool {

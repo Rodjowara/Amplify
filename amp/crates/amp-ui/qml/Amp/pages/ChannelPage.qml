@@ -75,6 +75,8 @@ Item {
 
             AmplifyCheckBox {
                 text: qsTr("Solo")
+                checked: root.backend.solo
+                onToggled: root.backend.solo = checked
             }
         }
     }

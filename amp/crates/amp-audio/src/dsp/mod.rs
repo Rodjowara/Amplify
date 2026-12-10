@@ -1,12 +1,14 @@
 mod gain;
 mod delay;
 mod phase;
+mod eq;
 pub mod channels;
 
 use amp_core::state::{AmpState, MAX_VOLUME_PERCENT};
 use gain::Gain;
 use delay::Delay;
 use phase::Phase;
+use eq::Equalizer;
 
 const TENTHS_PER_DB: f32 = 10.0;
 const USEC_PER_MSEC: f32 = 1_000.0;
@@ -17,6 +19,7 @@ pub(crate) struct Chain {
     gain: Gain,
     delay: Delay,
     phase: Phase,
+    eq: Equalizer,
     volume_percent: u8,
     volume_maestro: u8,
     muted: bool
@@ -29,7 +32,7 @@ impl Chain {
             delay: Delay::new(sample_rate, channels),
             phase: Phase::new(),
             //crossover
-            //eq
+            eq: Equalizer::new(sample_rate, channels),
             volume_percent: MAX_VOLUME_PERCENT,
             volume_maestro: MAX_VOLUME_PERCENT,
             muted: false
@@ -40,6 +43,7 @@ impl Chain {
         self.gain.set_gain_db(state.gain_tenths_db as f32 / TENTHS_PER_DB);
         self.delay.set_delay_ms(state.delay_usec as f32 / USEC_PER_MSEC);
         self.phase.set_phase_shift(state.phase);
+        self.eq.set_gains_db(&state.eq_gains_db);
         self.muted = state.muted;
         self.volume_percent = state.volume_percent;
         self.volume_maestro = state.volume_percent_maestro;
@@ -52,8 +56,10 @@ impl Chain {
             }
             return;
         }
-        self.gain.process(samples);
+        
         self.delay.process(samples);
+        self.eq.process(samples);
+        self.gain.process(samples);
         self.phase.process(samples);
 
         volume::apply_volume(samples, self.volume_percent, self.volume_maestro);
