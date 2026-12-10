@@ -1,0 +1,118 @@
+mod common;
+
+use std::time::Duration;
+
+use amp_audio::output::PlaybackSource;
+use amp_control::proto::amp::amp_service_client::AmpServiceClient;
+use amp_control::proto::amp::{WatchStateRequest, WatchStateResponse};
+use amp_core::state::{MAX_VOLUME_DB, SharedState, SnapserverAddress};
+use common::*;
+use tonic::Streaming;
+use tonic::transport::Channel;
+
+const UPDATE_TIMEOUT: Duration = Duration::from_secs(5);
+
+struct Fixture {
+    state: SharedState,
+    slot: PlaybackSource,
+    client: AmpServiceClient<Channel>,
+}
+
+async fn start_amp() -> Fixture {
+    let port = free_port();
+    let state = SharedState::default();
+    let slot = PlaybackSource::default();
+    tokio::spawn(amp_control::server::serve(
+        format!("127.0.0.1:{port}").parse().unwrap(),
+        state.clone(),
+        slot.clone(),
+    ));
+    Fixture { state, slot, client: connect_client(port).await }
+}
+
+async fn watch_state(
+    client: &mut AmpServiceClient<Channel>,
+    host: &str,
+    port: u32,
+) -> Result<Streaming<WatchStateResponse>, tonic::Status> {
+    client
+        .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port })
+        .await
+        .map(|response| response.into_inner())
+}
+
+async fn next_volume(stream: &mut Streaming<WatchStateResponse>) -> f32 {
+    tokio::time::timeout(UPDATE_TIMEOUT, stream.message())
+        .await
+        .expect("no update received")
+        .unwrap()
+        .expect("stream ended")
+        .settings
+        .and_then(|settings| settings.volume_db)
+        .expect("volume missing")
+}
+
+#[tokio::test]
+async fn rejects_invalid_input() {
+    let mut fixture = start_amp().await;
+    for (host, port) in [("", 1704), ("   ", 1704), ("127.0.0.1", 0), ("127.0.0.1", 65536)] {
+        let err = watch_state(&mut fixture.client, host, port).await.unwrap_err();
+        assert_eq!(err.code(), tonic::Code::InvalidArgument, "host={host:?} port={port}");
+    }
+    assert!(fixture.state.read().unwrap().snapserver.is_none());
+    assert!(fixture.slot.lock().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn connects_and_sends_current_volume_and_then_changes() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let initial_volume = fixture.state.read().unwrap().volume_db;
+
+    let mut stream = watch_state(&mut fixture.client, "127.0.0.1", snap_port as u32).await.unwrap();
+
+    assert_eq!(
+        fixture.state.read().unwrap().snapserver,
+        Some(SnapserverAddress { host: "127.0.0.1".into(), port: snap_port })
+    );
+    assert!(fixture.slot.lock().unwrap().is_some());
+    assert_eq!(next_volume(&mut stream).await, initial_volume);
+    assert!(fixture.state.read().unwrap().maestro_connected);
+
+    fixture.state.write().unwrap().set_volume_db(MAX_VOLUME_DB).unwrap();
+    assert_eq!(next_volume(&mut stream).await, MAX_VOLUME_DB);
+
+    drop(stream);
+    tokio::time::timeout(UPDATE_TIMEOUT, async {
+        while fixture.state.read().unwrap().maestro_connected {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("still connected");
+}
+
+#[tokio::test]
+async fn new_watch_replaces_the_old_stream() {
+    let mut fixture = start_amp().await;
+    let first = start_test_snapserver().await;
+    let second = start_test_snapserver().await;
+
+    watch_state(&mut fixture.client, "127.0.0.1", first as u32).await.unwrap();
+    watch_state(&mut fixture.client, "127.0.0.1", second as u32).await.unwrap();
+
+    assert_eq!(fixture.state.read().unwrap().snapserver.as_ref().unwrap().port, second);
+}
+
+#[tokio::test]
+async fn failed_watch_clears_the_previous_stream() {
+    let mut fixture = start_amp().await;
+    let good = start_test_snapserver().await;
+
+    watch_state(&mut fixture.client, "127.0.0.1", good as u32).await.unwrap();
+    let err = watch_state(&mut fixture.client, "127.0.0.1", free_port() as u32).await.unwrap_err();
+
+    assert_eq!(err.code(), tonic::Code::FailedPrecondition);
+    assert!(fixture.state.read().unwrap().snapserver.is_none());
+    assert!(fixture.slot.lock().unwrap().is_none());
+}

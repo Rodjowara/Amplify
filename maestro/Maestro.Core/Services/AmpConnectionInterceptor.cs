@@ -71,7 +71,7 @@ public class AmpConnectionInterceptor : Interceptor
         }
         catch (RpcException ex) when (ex.StatusCode != StatusCode.Cancelled)
         {
-            throw new MaestroException(ex, new { amp = _host });
+            throw new MaestroException(ex, new { amp = _host, message = ex.Status.Detail });
         }
     }
 
@@ -83,7 +83,7 @@ public class AmpConnectionInterceptor : Interceptor
         }
         catch (RpcException ex)
         {
-            throw new MaestroException(ex, new { amp = _host });
+            throw new MaestroException(ex, new { amp = _host, message = ex.Status.Detail });
         }
     }
 
@@ -95,7 +95,7 @@ public class AmpConnectionInterceptor : Interceptor
         }
         catch (RpcException ex)
         {
-            throw new MaestroException(ex, new { amp = _host });
+            throw new MaestroException(ex, new { amp = _host, message = ex.Status.Detail });
         }
     }
 

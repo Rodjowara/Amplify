@@ -31,12 +31,12 @@ Item {
                 from: root.minGainDb
                 to: root.maxGainDb
                 stepSize: root.gainStepDb
-                value: root.backend.eq_gain_db(index)
+                value: root.backend.eqGainsDb[index]
 
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                onMoved: root.backend.set_eq_gain_db(index, value)
+                onMoved: newValue => root.backend.set_eq_gain_db(index, newValue)
             }
         }
     }

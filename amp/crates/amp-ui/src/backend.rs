@@ -8,6 +8,7 @@ use std::rc::Rc;
 pub struct Greeter {}
 
 const ROUTE_PROBE_ADDRESS: &str = "8.8.8.8:80";
+const USEC_PER_MSEC: f32 = 1_000.0;
 
 fn ip_address() -> String {
     UdpSocket::bind("0.0.0.0:0")
@@ -52,23 +53,25 @@ impl AmpBackend {
 
 #[qobject(NoQmlElement)]
 impl AmpBackend {
-    qproperty!("volumePercent", Read = volume_percent, Write = set_volume_percent, Notify = state_changed);
+    qproperty!("volumeDb", Read = volume_db, Write = set_volume_db, Notify = state_changed);
     qproperty!("gainTenthsDb", Read = gain_tenths_db, Write = set_gain_tenths_db, Notify = state_changed);
     qproperty!("delayMsec", Read = delay_msec, Write = set_delay_msec, Notify = state_changed);
     qproperty!("phase", Read = phase, Write = set_phase, Notify = state_changed);
     qproperty!("maestroConnected", Read = maestro_connected, Notify = state_changed);
     qproperty!("muted", Read = muted, Write = set_muted, Notify = state_changed);
     qproperty!("solo", Read = solo, Write = set_solo, Notify = state_changed);
+    qproperty!("crossoverHz", Read = crossover_hz, Write = set_crossover_hz, Notify = state_changed);
+    qproperty!("eqGainsDb", Read = eq_gains_db, Notify = state_changed);
     qproperty!("leftChannel", Read = left_channel, Write = set_left_channel, Notify = state_changed);
     qproperty!("rightChannel", Read = right_channel, Write = set_right_channel, Notify = state_changed);
     qproperty!("wooferChannel", Read = woofer_channel, Write = set_woofer_channel, Notify = state_changed);
 
-    fn volume_percent(&self) -> u8 {
-        self.state.read().expect("state lock poisoned").volume_percent
+    fn volume_db(&self) -> f32 {
+        self.state.read().expect("state lock poisoned").volume_db
     }
 
-    fn set_volume_percent(&mut self, volume_percent: u8) {
-        if let Err(e) = self.state.write().expect("state lock poisoned").set_volume(volume_percent.into()) {
+    fn set_volume_db(&mut self, volume_db: f32) {
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_volume_db(volume_db) {
             eprintln!("failed to set volume: {e}");
         }
     }
@@ -83,12 +86,13 @@ impl AmpBackend {
         }
     }
 
-    fn delay_msec(&self) -> u32 {
-        self.state.read().expect("state lock poisoned").delay_usec / 1_000
+    fn delay_msec(&self) -> f32 {
+        self.state.read().expect("state lock poisoned").delay_usec as f32 / USEC_PER_MSEC
     }
 
-    fn set_delay_msec(&mut self, delay_msec: u32) {
-        if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_usec(delay_msec * 1_000) {
+    fn set_delay_msec(&mut self, delay_msec: f32) {
+        let delay_usec = (delay_msec * USEC_PER_MSEC).round() as u32;
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_delay_usec(delay_usec) {
             eprintln!("failed to set delay: {e}");
         }
     }
@@ -117,13 +121,8 @@ impl AmpBackend {
         }
     }
 
-    #[qslot]
-    fn eq_gain_db(&self, band: i32) -> i32 {
-        usize::try_from(band)
-            .ok()
-            .and_then(|band| self.state.read().expect("state lock poisoned").eq_gains_db.get(band).copied())
-            .map(i32::from)
-            .unwrap_or_default()
+    fn eq_gains_db(&self) -> Vec<i32> {
+        self.state.read().expect("state lock poisoned").eq_gains_db.map(i32::from).to_vec()
     }
 
     fn phase(&self) -> bool {
@@ -144,6 +143,16 @@ impl AmpBackend {
 
     fn set_muted(&mut self, muted: bool) {
         self.state.write().expect("state lock poisoned").set_muted(muted);
+    }
+
+    fn crossover_hz(&self) -> f32 {
+        self.state.read().expect("state lock poisoned").crossover_hz
+    }
+
+    fn set_crossover_hz(&mut self, crossover_hz: f32) {
+        if let Err(e) = self.state.write().expect("state lock poisoned").set_crossover_hz(crossover_hz) {
+            eprintln!("failed to set crossover: {e}");
+        }
     }
 
     fn left_channel(&self) -> bool {

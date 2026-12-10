@@ -19,8 +19,9 @@ impl Default for Channels {
     }
 }
 
-pub const MAX_VOLUME_PERCENT: u8 = 100;
-const DEFAULT_VOLUME_PERCENT: u8 = 50;
+pub const MAX_VOLUME_DB: f32 = 0.0;
+pub const MIN_VOLUME_DB: f32 = -60.0;
+const DEFAULT_VOLUME_DB: f32 = -30.0;
 
 pub const MAX_GAIN_TENTHS_DB: i16 = 120;
 pub const MIN_GAIN_TENTHS_DB: i16 = -120;
@@ -30,6 +31,10 @@ pub const MIN_DELAY_USEC: u32 = 0;
 pub const MAX_DELAY_USEC: u32 = 30_000;
 const DEFAULT_DELAY_USEC: u32 = 0;
 
+pub const MIN_CROSSOVER_HZ: f32 = 40.0;
+pub const MAX_CROSSOVER_HZ: f32 = 250.0;
+const DEFAULT_CROSSOVER_HZ: f32 = 120.0;
+
 pub const EQ_BAND_COUNT: usize = 10;
 pub const MIN_EQ_GAIN_DB: i8 = -12;
 pub const MAX_EQ_GAIN_DB: i8 = 12;
@@ -37,8 +42,7 @@ const DEFAULT_EQ_GAIN_DB: i8 = 0;
 
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
-    pub volume_percent: u8,
-    pub volume_percent_maestro: u8,
+    pub volume_db: f32,
     pub gain_tenths_db: i16,
     pub eq_gains_db: [i8; EQ_BAND_COUNT],
     pub muted: bool,
@@ -47,44 +51,73 @@ pub struct AmpState {
     pub maestro_connected: bool,
     pub delay_usec: u32,
     pub phase: bool,
+    pub crossover_hz: f32,
     pub change_listeners: Vec<Box<dyn Fn() + Send + Sync>>,
 }
 
-impl AmpState {
-    pub fn set_volume(&mut self, volume_percent: u32) -> Result<(), String> {
-        self.volume_percent = u8::try_from(volume_percent)
-            .ok()
-            .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
-            .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
-        self.notify_listeners();
-        Ok(())
+pub fn check_volume_db(volume_db: f32) -> Result<f32, String> {
+    if !(MIN_VOLUME_DB..=MAX_VOLUME_DB).contains(&volume_db) {
+        return Err(format!("volume must be between {MIN_VOLUME_DB} and {MAX_VOLUME_DB} dB"));
     }
+    Ok(volume_db)
+}
 
-    pub fn set_volume_maestro(&mut self, volume_percent: u32) -> Result<(), String> {
-        self.volume_percent_maestro = u8::try_from(volume_percent)
-            .ok()
-            .filter(|volume| *volume <= MAX_VOLUME_PERCENT)
-            .ok_or_else(|| format!("volume must be between 0 and {MAX_VOLUME_PERCENT}"))?;
+pub fn check_gain_tenths_db(gain_tenths_db: i32) -> Result<i16, String> {
+    i16::try_from(gain_tenths_db)
+        .ok()
+        .filter(|gain| (MIN_GAIN_TENTHS_DB..=MAX_GAIN_TENTHS_DB).contains(gain))
+        .ok_or_else(|| format!("gain must be between {MIN_GAIN_TENTHS_DB} and {MAX_GAIN_TENTHS_DB} tenths of a dB"))
+}
+
+pub fn check_delay_usec(delay_usec: u32) -> Result<u32, String> {
+    if !(MIN_DELAY_USEC..=MAX_DELAY_USEC).contains(&delay_usec) {
+        return Err(format!("delay must be between {MIN_DELAY_USEC} and {MAX_DELAY_USEC} microseconds"));
+    }
+    Ok(delay_usec)
+}
+
+pub fn check_crossover_hz(crossover_hz: f32) -> Result<f32, String> {
+    if !(MIN_CROSSOVER_HZ..=MAX_CROSSOVER_HZ).contains(&crossover_hz) {
+        return Err(format!("crossover must be between {MIN_CROSSOVER_HZ} and {MAX_CROSSOVER_HZ} Hz"));
+    }
+    Ok(crossover_hz)
+}
+
+pub fn check_eq_band(band: u32) -> Result<usize, String> {
+    usize::try_from(band)
+        .ok()
+        .filter(|band| *band < EQ_BAND_COUNT)
+        .ok_or_else(|| format!("eq band must be below {EQ_BAND_COUNT}"))
+}
+
+pub fn check_eq_gain_db(gain_db: i32) -> Result<i8, String> {
+    i8::try_from(gain_db)
+        .ok()
+        .filter(|gain| (MIN_EQ_GAIN_DB..=MAX_EQ_GAIN_DB).contains(gain))
+        .ok_or_else(|| format!("eq gain must be between {MIN_EQ_GAIN_DB} and {MAX_EQ_GAIN_DB} dB"))
+}
+
+impl AmpState {
+    pub fn set_volume_db(&mut self, volume_db: f32) -> Result<(), String> {
+        self.volume_db = check_volume_db(volume_db)?;
         self.notify_listeners();
         Ok(())
     }
 
     pub fn set_gain_tenths_db(&mut self, gain_tenths_db: i32) -> Result<(), String> {
-        self.gain_tenths_db = i16::try_from(gain_tenths_db)
-            .ok()
-            .filter(|gain| (MIN_GAIN_TENTHS_DB..=MAX_GAIN_TENTHS_DB).contains(gain))
-            .ok_or_else(|| {
-                format!("gain must be between {MIN_GAIN_TENTHS_DB} and {MAX_GAIN_TENTHS_DB} tenths of a dB")
-            })?;
+        self.gain_tenths_db = check_gain_tenths_db(gain_tenths_db)?;
         self.notify_listeners();
         Ok(())
     }
 
     pub fn set_delay_usec(&mut self, delay_usec: u32) -> Result<(), String> {
-        if !(MIN_DELAY_USEC..=MAX_DELAY_USEC).contains(&delay_usec) {
-            return Err(format!("delay must be between {MIN_DELAY_USEC} and {MAX_DELAY_USEC} microseconds"));
-        }
-        self.delay_usec = delay_usec;
+        self.delay_usec = check_delay_usec(delay_usec)?;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_crossover_hz(&mut self, crossover_hz: f32) -> Result<(), String> {
+        self.crossover_hz = check_crossover_hz(crossover_hz)?;
         self.notify_listeners();
         Ok(())
     }
@@ -97,10 +130,7 @@ impl AmpState {
     }
 
     pub fn set_eq_gain_db(&mut self, band: usize, gain_db: i32) -> Result<(), String> {
-        let gain = i8::try_from(gain_db)
-            .ok()
-            .filter(|gain| (MIN_EQ_GAIN_DB..=MAX_EQ_GAIN_DB).contains(gain))
-            .ok_or_else(|| format!("gain must be between {MIN_EQ_GAIN_DB} and {MAX_EQ_GAIN_DB} dB"))?;
+        let gain = check_eq_gain_db(gain_db)?;
         let slot = self
             .eq_gains_db
             .get_mut(band)
@@ -152,12 +182,12 @@ impl AmpState {
 impl Default for AmpState {
     fn default() -> Self {
         Self { snapserver: None, 
-            volume_percent_maestro: DEFAULT_VOLUME_PERCENT, 
-            volume_percent: DEFAULT_VOLUME_PERCENT, 
+            volume_db: DEFAULT_VOLUME_DB, 
             gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
             eq_gains_db: [DEFAULT_EQ_GAIN_DB; EQ_BAND_COUNT],
             phase: false, 
             muted: false,
+            crossover_hz: DEFAULT_CROSSOVER_HZ,
             solo: false,
             channels: Channels::default(), maestro_connected: false, 
             delay_usec: DEFAULT_DELAY_USEC, 

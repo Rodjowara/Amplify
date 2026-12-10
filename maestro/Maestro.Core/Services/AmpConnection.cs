@@ -63,22 +63,7 @@ public class AmpConnection : IDisposable
         _channel.Dispose();
     }
 
-    private async Task HandshakeAsync(CancellationToken ct)
-    {
-        // TODO: IOptions?
-        var request = new HandshakeRequest
-        {
-            SnapcastHost = GetLocalIpAddress(),
-            SnapcastPort = _options.SnapcastPort,
-        };
-
-        var response = await _client.HandshakeAsync(request, deadline: Deadline, cancellationToken: ct);
-
-        if (!response.Success)
-            throw new MaestroException(ErrorCode.AMP_Unexpected, new { amp = _options.Host, message = response.Error });
-    }
-
-    internal async Task MonitorStateAsync()
+    internal async Task WatchStateAsync()
     {
         var ct = _cancellation.Token;
 
@@ -86,15 +71,20 @@ public class AmpConnection : IDisposable
         {
             try
             {
-                await HandshakeAsync(ct);
+                // TODO: IOptions?
+                var request = new WatchStateRequest
+                {
+                    SnapcastHost = GetLocalIpAddress(),
+                    SnapcastPort = _options.SnapcastPort,
+                };
 
-                using var call = _client.MonitorState(new MonitorStateRequest(), cancellationToken: ct);
+                using var call = _client.WatchState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
                     var state = new AmpState
                     {
                         IsOnline = true,
-                        Volume = response.Volume
+                        VolumeDb = response.Settings.VolumeDb
                     };
 
                     StateChanged?.Invoke(state);
@@ -110,14 +100,14 @@ public class AmpConnection : IDisposable
         }
     }
 
-    public async Task SetVolumeAsync(uint volume, CancellationToken ct = default)
+    public async Task SetVolumeAsync(float volumeDb, CancellationToken ct = default)
     {
-        var request = new SetVolumeRequest()
+        var request = new AmpSettings
         {
-            Volume = volume
+            VolumeDb = volumeDb
         };
 
-        await _client.SetVolumeAsync(request, deadline: Deadline, cancellationToken: ct);
+        await _client.SetSettingsAsync(request, deadline: Deadline, cancellationToken: ct);
     }
 
     private string GetLocalIpAddress()

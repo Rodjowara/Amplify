@@ -53,13 +53,16 @@ Item {
                 text: "0°"
                 checkable: true
                 autoExclusive: true
-                checked: true
+                checked: !root.backend.phase
+                onToggled: if (checked) root.backend.phase = false
             }
 
             AmplifyButton {
                 text: "180°"
                 checkable: true
                 autoExclusive: true
+                checked: root.backend.phase
+                onToggled: if (checked) root.backend.phase = true
             }
         }
 

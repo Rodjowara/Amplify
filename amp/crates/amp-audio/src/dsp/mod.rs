@@ -4,7 +4,7 @@ mod phase;
 mod eq;
 pub mod channels;
 
-use amp_core::state::{AmpState, MAX_VOLUME_PERCENT};
+use amp_core::state::{AmpState, MAX_VOLUME_DB};
 use gain::Gain;
 use delay::Delay;
 use phase::Phase;
@@ -12,6 +12,12 @@ use eq::Equalizer;
 
 const TENTHS_PER_DB: f32 = 10.0;
 const USEC_PER_MSEC: f32 = 1_000.0;
+const DECIBEL_BASE: f32 = 10.0;
+const DECIBELS_PER_DECADE: f32 = 20.0;
+
+fn db_to_amplitude(db: f32) -> f32 {
+    DECIBEL_BASE.powf(db / DECIBELS_PER_DECADE)
+}
 
 pub mod volume;
 
@@ -20,8 +26,7 @@ pub(crate) struct Chain {
     delay: Delay,
     phase: Phase,
     eq: Equalizer,
-    volume_percent: u8,
-    volume_maestro: u8,
+    volume_db: f32,
     muted: bool
 }
 
@@ -33,8 +38,7 @@ impl Chain {
             phase: Phase::new(),
             //crossover
             eq: Equalizer::new(sample_rate, channels),
-            volume_percent: MAX_VOLUME_PERCENT,
-            volume_maestro: MAX_VOLUME_PERCENT,
+            volume_db: MAX_VOLUME_DB,
             muted: false
         }
     }
@@ -45,8 +49,7 @@ impl Chain {
         self.phase.set_phase_shift(state.phase);
         self.eq.set_gains_db(&state.eq_gains_db);
         self.muted = state.muted;
-        self.volume_percent = state.volume_percent;
-        self.volume_maestro = state.volume_percent_maestro;
+        self.volume_db = state.volume_db;
     }
 
     pub(crate) fn process(&mut self, samples: &mut [f32]) {
@@ -62,14 +65,13 @@ impl Chain {
         self.gain.process(samples);
         self.phase.process(samples);
 
-        volume::apply_volume(samples, self.volume_percent, self.volume_maestro);
+        volume::apply_volume(samples, self.volume_db);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use amp_core::state::MAX_VOLUME_PERCENT;
 
     const SAMPLE_RATE: u32 = 48_000;
     const CHANNELS: usize = 2;
@@ -82,8 +84,7 @@ mod tests {
     fn chain_applies_the_gain_stored_in_the_state() {
         let mut state = AmpState::default();
         state.set_gain_tenths_db(MINUS_TWELVE_DB_TENTHS).unwrap();
-        state.set_volume(MAX_VOLUME_PERCENT.into()).unwrap();
-        state.set_volume_maestro(MAX_VOLUME_PERCENT.into()).unwrap();
+        state.set_volume_db(MAX_VOLUME_DB).unwrap();
 
         let mut chain = Chain::new(SAMPLE_RATE, CHANNELS);
         let mut samples = vec![1.0; SETTLE_FRAMES * CHANNELS];

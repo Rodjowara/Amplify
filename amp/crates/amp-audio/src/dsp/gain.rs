@@ -1,5 +1,5 @@
-const DECIBEL_BASE: f32 = 10.0;
-const DECIBELS_PER_DECADE: f32 = 20.0;
+use super::db_to_amplitude;
+
 const MIN_GAIN_DB: f32 = -12.0;
 const MAX_GAIN_DB: f32 = 12.0;
 const SMOOTHING_SECONDS: f32 = 0.02;
@@ -28,7 +28,7 @@ impl Gain {
             return;
         }
         let clamped = gain_db.clamp(MIN_GAIN_DB, MAX_GAIN_DB);
-        self.target = DECIBEL_BASE.powf(clamped / DECIBELS_PER_DECADE);
+        self.target = db_to_amplitude(clamped);
     }
 
     pub(super) fn process(&mut self, samples: &mut [f32]) {

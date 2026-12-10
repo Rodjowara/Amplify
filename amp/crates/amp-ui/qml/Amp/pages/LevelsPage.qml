@@ -14,27 +14,7 @@ Item {
     readonly property real minVolumeDb: -60
     readonly property real maxVolumeDb: 0
     readonly property real volumeStepDb: 0.3
-    readonly property int maxVolumePercent: 100
-    readonly property int tenthsPerDb: 10
-
-    readonly property var sliders: [
-        { label: qsTr("Gain"), from: -12, to: 12, value: 0, stepSize: 0.1, unit: " dB", isGain: true},
-        { label: qsTr("Delay"), from: 0, to: 30, value: 0, stepSize: 0.02, unit: " ms" },
-        { label: qsTr("Crossover"), from: 40, to: 250, value: 120, stepSize: 1, fineStepSize: 0.1, unit: " Hz" }
-    ]
-
-    function percentToDb(percent: real): real {
-        return root.minVolumeDb + (percent / root.maxVolumePercent) * (root.maxVolumeDb - root.minVolumeDb)
-    }
-
-    function dbToPercent(db: real): int {
-        const normalized = (db - root.minVolumeDb) / (root.maxVolumeDb - root.minVolumeDb)
-        return Math.round(normalized * root.maxVolumePercent)
-    }
-
-    function gainDbtoTenths(gainDb: real): int {
-        return Math.round(gainDb * root.tenthsPerDb)
-    }
+    readonly property real tenthsPerDb: 10
 
     GridLayout {
         anchors.centerIn: parent
@@ -44,56 +24,52 @@ Item {
         rowSpacing: Theme.spacing.large
 
         AmpLabeledSlider {
-            id: volumeSlider
-
-            readonly property int backendVolumePercent: root.backend.volumePercent
-            property bool initialized: false
-
             label: qsTr("Volume")
             from: root.minVolumeDb
             to: root.maxVolumeDb
             stepSize: root.volumeStepDb
             unit: " dB"
+            value: root.backend.volumeDb
             Layout.fillWidth: true
             Layout.preferredWidth: 1
-
-            Component.onCompleted: {
-                value = root.percentToDb(backendVolumePercent)
-                initialized = true
-            }
-            onBackendVolumePercentChanged: {
-                if (initialized && root.dbToPercent(value) !== backendVolumePercent)
-                    value = root.percentToDb(backendVolumePercent)
-            }
-            onMoved: root.backend.volumePercent = root.dbToPercent(value)
+            onMoved: newValue => root.backend.volumeDb = newValue
         }
 
-        Repeater {
-            model: root.sliders
+        AmpLabeledSlider {
+            label: qsTr("Gain")
+            from: -12
+            to: 12
+            stepSize: 0.1
+            unit: " dB"
+            value: root.backend.gainTenthsDb / root.tenthsPerDb
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            onMoved: newValue => root.backend.gainTenthsDb = Math.round(newValue * root.tenthsPerDb)
+        }
 
-            AmpLabeledSlider {
-                required property var modelData
+        AmpLabeledSlider {
+            label: qsTr("Delay")
+            from: 0
+            to: 30
+            stepSize: 0.02
+            unit: " ms"
+            value: root.backend.delayMsec
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            onMoved: newValue => root.backend.delayMsec = newValue
+        }
 
-                label: modelData.label
-                from: modelData.from
-                to: modelData.to
-                value: modelData.value
-                stepSize: modelData.stepSize
-                fineStepSize: modelData.fineStepSize ?? modelData.stepSize
-                unit: modelData.unit
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-
-                onMoved: {
-                    if (modelData.isGain) {
-                        root.backend.gainTenthsDb = root.gainDbtoTenths(value)
-                    }else if(modelData.label === qsTr("Delay")) {
-                        root.backend.delayMsec = value
-                    } else if(modelData.label === qsTr("Crossover")) {
-                        root.backend.crossoverFreqHz = value
-                    }
-                }
-            }
+        AmpLabeledSlider {
+            label: qsTr("Crossover")
+            from: 40
+            to: 250
+            value: root.backend.crossoverHz
+            stepSize: 1
+            fineStepSize: 0.1
+            unit: " Hz"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            onMoved: newValue => root.backend.crossoverHz = newValue
         }
     }
 }
