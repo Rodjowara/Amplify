@@ -25,7 +25,7 @@ Window {
     Component { id: nowPlayingPage; NowPlayingPage { backend: window.backend } }
     Component { id: channelPage; ChannelPage { backend: window.backend } }
     Component { id: levelsPage; LevelsPage { backend: window.backend } }
-    Component { id: equalizerPage; EqualizerPage {} }
+    Component { id: equalizerPage; EqualizerPage { backend: window.backend } }
 
     RowLayout {
         anchors.centerIn: parent

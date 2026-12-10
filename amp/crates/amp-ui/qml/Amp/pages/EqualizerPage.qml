@@ -7,6 +7,8 @@ import Amp
 Item {
     id: root
 
+    required property var backend
+
     readonly property var bands: ["31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
     readonly property real minGainDb: -12
     readonly property real maxGainDb: 12
@@ -22,15 +24,19 @@ Item {
 
             AmpLabeledSlider {
                 required property string modelData
+                required property int index
 
                 orientation: Qt.Vertical
                 label: modelData
                 from: root.minGainDb
                 to: root.maxGainDb
-                value: 0
                 stepSize: root.gainStepDb
+                value: root.backend.eq_gain_db(index)
+
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+
+                onMoved: root.backend.set_eq_gain_db(index, value)
             }
         }
     }
