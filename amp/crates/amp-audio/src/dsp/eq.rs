@@ -160,17 +160,29 @@ mod tests {
     const UNITY_AMPLITUDE: f32 = 1.0;
     const TOLERANCE: f32 = 0.05;
     const LOW_SAMPLE_RATE: u32 = 8_000;
+    const MEASURE_FRAMES_F32: f32 = MEASURE_FRAMES as f32;
+
+    fn tail_amplitude(samples: &[f32]) -> f32 {
+        let mean_square = samples[samples.len() - MEASURE_FRAMES..]
+            .iter()
+            .map(|sample| sample * sample)
+            .sum::<f32>()
+            / MEASURE_FRAMES_F32;
+        mean_square.sqrt() * std::f32::consts::SQRT_2
+    }
+
+    fn amplitude_after_eq(tone_hz: f64, gains: &[i8; EQ_BAND_COUNT]) -> f32 {
+        let mut equalizer = Equalizer::new(SAMPLE_RATE, CHANNELS);
+        equalizer.set_gains_db(gains);
+        let mut samples = sine(tone_hz, TEST_FRAMES, SAMPLE_RATE);
+        equalizer.process(&mut samples);
+        tail_amplitude(&samples)
+    }
 
     fn sine(frequency_hz: f64, frames: usize, sample_rate: u32) -> Vec<f32> {
         (0..frames)
             .map(|frame| (2.0 * PI * frequency_hz * frame as f64 / f64::from(sample_rate)).sin() as f32)
             .collect()
-    }
-
-    fn tail_peak(samples: &[f32]) -> f32 {
-        samples[samples.len() - MEASURE_FRAMES..]
-            .iter()
-            .fold(0.0, |peak: f32, sample| peak.max(sample.abs()))
     }
 
     fn gains_with(band: usize, gain_db: i8) -> [i8; EQ_BAND_COUNT] {
@@ -179,38 +191,30 @@ mod tests {
         gains
     }
 
-    fn peak_after_eq(tone_hz: f64, gains: &[i8; EQ_BAND_COUNT]) -> f32 {
-        let mut equalizer = Equalizer::new(SAMPLE_RATE, CHANNELS);
-        equalizer.set_gains_db(gains);
-        let mut samples = sine(tone_hz, TEST_FRAMES, SAMPLE_RATE);
-        equalizer.process(&mut samples);
-        tail_peak(&samples)
-    }
-
     #[test]
     fn flat_equalizer_leaves_audio_unchanged() {
-        let peak = peak_after_eq(TONE_1K_HZ, &[0; EQ_BAND_COUNT]);
+        let peak = amplitude_after_eq(TONE_1K_HZ, &[0; EQ_BAND_COUNT]);
 
         assert!((peak - UNITY_AMPLITUDE).abs() < TOLERANCE);
     }
 
     #[test]
     fn boosting_a_band_raises_a_tone_at_its_frequency() {
-        let peak = peak_after_eq(TONE_1K_HZ, &gains_with(BAND_1K, BOOST_DB));
+        let peak = amplitude_after_eq(TONE_1K_HZ, &gains_with(BAND_1K, BOOST_DB));
 
         assert!((peak - BOOST_AMPLITUDE).abs() < TOLERANCE);
     }
 
     #[test]
     fn cutting_a_band_lowers_a_tone_at_its_frequency() {
-        let peak = peak_after_eq(TONE_1K_HZ, &gains_with(BAND_1K, CUT_DB));
+        let peak = amplitude_after_eq(TONE_1K_HZ, &gains_with(BAND_1K, CUT_DB));
 
         assert!((peak - CUT_AMPLITUDE).abs() < TOLERANCE);
     }
 
     #[test]
     fn a_band_far_from_the_tone_leaves_it_unchanged() {
-        let peak = peak_after_eq(TONE_8K_HZ, &gains_with(BAND_62_HZ, BOOST_DB));
+        let peak = amplitude_after_eq(TONE_8K_HZ, &gains_with(BAND_62_HZ, BOOST_DB));
 
         assert!((peak - UNITY_AMPLITUDE).abs() < TOLERANCE);
     }
