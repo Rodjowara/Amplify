@@ -27,7 +27,7 @@ async fn applies_only_the_fields_that_are_set() {
     let initial_gain = state.read().unwrap().gain_tenths_db;
 
     client
-        .update_settings(AmpSettings {
+        .set_settings(AmpSettings {
             volume_db: Some(MAX_VOLUME_DB),
             woofer: Some(true),
             eq_gains_db: [(1, i32::from(MAX_EQ_GAIN_DB))].into(),
@@ -58,7 +58,7 @@ async fn rejects_the_whole_update_when_one_field_is_invalid() {
         AmpSettings { eq_gains_db: [(EQ_BAND_COUNT as u32, 0)].into(), ..valid.clone() },
         AmpSettings { eq_gains_db: [(0, i32::from(MAX_EQ_GAIN_DB) + 1)].into(), ..valid.clone() },
     ] {
-        let err = client.update_settings(invalid).await.unwrap_err();
+        let err = client.set_settings(invalid).await.unwrap_err();
 
         assert_eq!(err.code(), tonic::Code::InvalidArgument);
         let unchanged = state.read().unwrap();
