@@ -84,7 +84,7 @@ public class AmpConnection : IDisposable
                     var state = new AmpState
                     {
                         IsOnline = true,
-                        VolumeDb = response.VolumeDb
+                        VolumeDb = response.Settings.VolumeDb
                     };
 
                     StateChanged?.Invoke(state);
@@ -102,12 +102,12 @@ public class AmpConnection : IDisposable
 
     public async Task SetVolumeAsync(float volumeDb, CancellationToken ct = default)
     {
-        var request = new SetVolumeRequest()
+        var request = new AmpSettings
         {
             VolumeDb = volumeDb
         };
 
-        await _client.SetVolumeAsync(request, deadline: Deadline, cancellationToken: ct);
+        await _client.UpdateSettingsAsync(request, deadline: Deadline, cancellationToken: ct);
     }
 
     private string GetLocalIpAddress()

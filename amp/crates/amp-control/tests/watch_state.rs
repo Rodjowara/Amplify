@@ -47,7 +47,9 @@ async fn next_volume(stream: &mut Streaming<WatchStateResponse>) -> f32 {
         .expect("no update received")
         .unwrap()
         .expect("stream ended")
-        .volume_db
+        .settings
+        .and_then(|settings| settings.volume_db)
+        .expect("volume missing")
 }
 
 #[tokio::test]

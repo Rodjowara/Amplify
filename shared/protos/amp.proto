@@ -8,7 +8,7 @@ import "google/protobuf/empty.proto";
 
 service AmpService {
 	rpc WatchState(WatchStateRequest) returns (stream WatchStateResponse);
-	rpc SetVolume(SetVolumeRequest) returns (SetVolumeResponse);
+	rpc UpdateSettings(AmpSettings) returns (UpdateSettingsResponse);
 }
 
 message WatchStateRequest
@@ -17,11 +17,22 @@ message WatchStateRequest
 	uint32 snapcast_port = 2;
 }
 
-message WatchStateResponse {
-	float volume_db = 1;
+message AmpSettings {
+	optional float volume_db = 1;
+	optional int32 gain_tenths_db = 2;
+	optional uint32 delay_usec = 3;
+	optional bool phase = 4;
+	optional bool muted = 5;
+	optional bool left = 6;
+	optional bool right = 7;
+	optional bool woofer = 8;
+	optional bool solo = 9;
+	optional float crossover_hz = 10;
+	map<uint32, sint32> eq_gains_db = 11;
 }
 
-message SetVolumeRequest {
-	float volume_db = 1;
+message WatchStateResponse {
+	AmpSettings settings = 1;
 }
-message SetVolumeResponse {}
+
+message UpdateSettingsResponse {}

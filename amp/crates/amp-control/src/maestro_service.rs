@@ -2,12 +2,12 @@ use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_audio::snapcast::SnapcastConnection;
-use amp_core::state::{SharedState, SnapserverAddress};
+use amp_core::state::{AmpState, Channels, SharedState, SnapserverAddress, check_crossover_hz, check_delay_usec, check_eq_band, check_eq_gain_db, check_gain_tenths_db, check_volume_db};
 use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, SetVolumeRequest, SetVolumeResponse, WatchStateRequest, WatchStateResponse};
+use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, UpdateSettingsResponse, WatchStateRequest, WatchStateResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const MONITOR_BUFFER_SIZE: usize = 1;
@@ -88,7 +88,7 @@ impl AmpService for MaestroService {
                 state.write().expect("state lock poisoned").set_maestro_connected(true);
                 state_changes.mark_unchanged();
                 let response = WatchStateResponse {
-                    volume_db: state.read().expect("state lock poisoned").volume_db,
+                    settings: Some(settings_snapshot(&state.read().expect("state lock poisoned"))),
                 };
                 if sender.send(Ok(response)).await.is_err() {
                     break;
@@ -104,16 +104,70 @@ impl AmpService for MaestroService {
         Ok(Response::new(ReceiverStream::new(receiver)))
     }
 
-    async fn set_volume(
+    async fn update_settings(
         &self,
-        request: Request<SetVolumeRequest>,
-    ) -> Result<Response<SetVolumeResponse>, Status> {
-        self.state
-            .write()
-            .expect("state lock poisoned")
-            .set_volume_db(request.into_inner().volume_db)
+        request: Request<AmpSettings>,
+    ) -> Result<Response<UpdateSettingsResponse>, Status> {
+        let settings = request.into_inner();
+        let volume_db = settings.volume_db.map(check_volume_db).transpose().map_err(Status::invalid_argument)?;
+        let gain_tenths_db = settings.gain_tenths_db.map(check_gain_tenths_db).transpose().map_err(Status::invalid_argument)?;
+        let delay_usec = settings.delay_usec.map(check_delay_usec).transpose().map_err(Status::invalid_argument)?;
+        let crossover_hz = settings.crossover_hz.map(check_crossover_hz).transpose().map_err(Status::invalid_argument)?;
+        let eq_gains_db = settings
+            .eq_gains_db
+            .into_iter()
+            .map(|(band, gain_db)| Ok((check_eq_band(band)?, i32::from(check_eq_gain_db(gain_db)?))))
+            .collect::<Result<Vec<_>, String>>()
             .map_err(Status::invalid_argument)?;
 
-        Ok(Response::new(SetVolumeResponse {}))
+        let mut state = self.state.write().expect("state lock poisoned");
+        if let Some(volume_db) = volume_db {
+            state.set_volume_db(volume_db).map_err(Status::invalid_argument)?;
+        }
+        if let Some(gain_tenths_db) = gain_tenths_db {
+            state.set_gain_tenths_db(gain_tenths_db.into()).map_err(Status::invalid_argument)?;
+        }
+        if let Some(delay_usec) = delay_usec {
+            state.set_delay_usec(delay_usec).map_err(Status::invalid_argument)?;
+        }
+        if let Some(crossover_hz) = crossover_hz {
+            state.set_crossover_hz(crossover_hz).map_err(Status::invalid_argument)?;
+        }
+        for (band, gain_db) in eq_gains_db {
+            state.set_eq_gain_db(band, gain_db).map_err(Status::invalid_argument)?;
+        }
+        if let Some(phase) = settings.phase {
+            state.set_phase(phase);
+        }
+        if let Some(muted) = settings.muted {
+            state.set_muted(muted);
+        }
+        if let Some(solo) = settings.solo {
+            state.set_solo(solo);
+        }
+        let channels = state.channels;
+        state.set_channels(Channels {
+            left: settings.left.unwrap_or(channels.left),
+            right: settings.right.unwrap_or(channels.right),
+            woofer: settings.woofer.unwrap_or(channels.woofer),
+        });
+
+        Ok(Response::new(UpdateSettingsResponse {}))
+    }
+}
+
+fn settings_snapshot(state: &AmpState) -> AmpSettings {
+    AmpSettings {
+        volume_db: Some(state.volume_db),
+        gain_tenths_db: Some(state.gain_tenths_db.into()),
+        delay_usec: Some(state.delay_usec),
+        phase: Some(state.phase),
+        muted: Some(state.muted),
+        solo: Some(state.solo),
+        crossover_hz: Some(state.crossover_hz),
+        eq_gains_db: (0..).zip(state.eq_gains_db.map(i32::from)).collect(),
+        left: Some(state.channels.left),
+        right: Some(state.channels.right),
+        woofer: Some(state.channels.woofer),
     }
 }

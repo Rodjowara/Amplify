@@ -8,7 +8,7 @@ ColumnLayout {
     property alias orientation: slider.orientation
     property alias from: slider.from
     property alias to: slider.to
-    property alias value: slider.value
+    property real value
     property alias stepSize: slider.stepSize
     readonly property alias horizontal: slider.horizontal
 
@@ -23,7 +23,10 @@ ColumnLayout {
     }
     readonly property real roundedValue: Number(slider.value.toFixed(decimalPlaces)) + 0
 
-    signal moved()
+    signal moved(real newValue)
+
+    onValueChanged: slider.value = value
+    Component.onCompleted: slider.value = value
 
     function stepBy(stepCount: int) {
         if (root.effectiveFineStep <= 0) {
@@ -37,7 +40,7 @@ ColumnLayout {
             const clamped = Math.min(slider.to, Math.max(slider.from, unclamped))
             slider.value = Number(clamped.toFixed(root.decimalPlaces))
         }
-        root.moved()
+        root.moved(slider.value)
     }
 
     component StepButton: AmplifyButton {
@@ -96,7 +99,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: !root.horizontal
             Layout.alignment: Qt.AlignCenter
-            onMoved: root.moved()
+            onMoved: root.moved(value)
         }
 
         StepButton {
