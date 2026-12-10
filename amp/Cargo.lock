@@ -1898,8 +1898,9 @@ checksum = "d0d5d4b1981b8bbbb7aed204cae5726d683d5d6ac7e74ec54122ea28f315e7c8"
 
 [[package]]
 name = "snapcast-client"
-version = "0.18.1"
-source = "git+https://github.com/matej-jurisic/snapcast-rs?rev=cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38#cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38"
+version = "0.18.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4fcdc1ff1f113710e1815106acac8205868b3d00e1c25992c79c61521c6ec88b"
 dependencies = [
  "anyhow",
  "hostname",
@@ -1914,8 +1915,9 @@ dependencies = [
 
 [[package]]
 name = "snapcast-proto"
-version = "0.18.1"
-source = "git+https://github.com/matej-jurisic/snapcast-rs?rev=cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38#cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38"
+version = "0.18.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e28421cb9640644b01a6336bcd009fdb6f1c7fee59bafe2450c3a684156bb8e7"
 dependencies = [
  "byteorder",
  "libc",
@@ -1926,8 +1928,9 @@ dependencies = [
 
 [[package]]
 name = "snapcast-server"
-version = "0.18.1"
-source = "git+https://github.com/matej-jurisic/snapcast-rs?rev=cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38#cc5e0e4ada1b31e8f67c3e1024ec7fba900a9e38"
+version = "0.18.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "36c0cdd3a678240bf4f68b2cb3669f557b3fb285490739821636073db47e78b4"
 dependencies = [
  "anyhow",
  "base64",
