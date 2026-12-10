@@ -15,6 +15,7 @@ ColumnLayout {
     property real fineStepSize: stepSize
     property string label: ""
     property string unit: ""
+    property bool showPlusSign: false
 
     readonly property real effectiveFineStep: fineStepSize > 0 ? fineStepSize : stepSize
     readonly property int decimalPlaces: {
@@ -72,7 +73,7 @@ ColumnLayout {
         }
 
         Text {
-            text: root.roundedValue.toFixed(root.decimalPlaces) + root.unit
+            text: (root.showPlusSign && root.roundedValue > 0 ? "+" : "") + root.roundedValue.toFixed(root.decimalPlaces) + root.unit
             color: root.enabled ? Theme.colors.textMuted : Theme.colors.disabledText
             font.pixelSize: Theme.fontSize.small
             horizontalAlignment: Text.AlignHCenter

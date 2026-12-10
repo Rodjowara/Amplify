@@ -31,6 +31,7 @@ Item {
                 from: root.minGainDb
                 to: root.maxGainDb
                 stepSize: root.gainStepDb
+                showPlusSign: true
                 value: root.backend.eqGainsDb[index]
 
                 Layout.fillWidth: true

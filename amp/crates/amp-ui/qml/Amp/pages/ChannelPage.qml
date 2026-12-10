@@ -55,6 +55,8 @@ Item {
                 autoExclusive: true
                 checked: !root.backend.phase
                 onToggled: if (checked) root.backend.phase = false
+                implicitHeight: Theme.size.compactControlHeight
+                horizontalPadding: Theme.spacing.large
             }
 
             AmplifyButton {
@@ -63,6 +65,8 @@ Item {
                 autoExclusive: true
                 checked: root.backend.phase
                 onToggled: if (checked) root.backend.phase = true
+                implicitHeight: Theme.size.compactControlHeight
+                horizontalPadding: Theme.spacing.large
             }
         }
 
