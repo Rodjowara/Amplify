@@ -17,7 +17,8 @@ services.AddSingleton<ErrorReporter>();
 services.AddSingleton<IAmpManager, AmpManager>();
 services.AddSingleton<ITrackManager, TrackManager>();
 
-services.AddSingleton<LocalFileSource>();
+services.AddSingleton<IPlaybackSource, LocalFileSource>();
+services.AddSingleton<IPlaybackManager, PlaybackManager>();
 
 services.AddSingleton<SnapcastOptions>();
 services.AddSingleton<SnapcastServer>();

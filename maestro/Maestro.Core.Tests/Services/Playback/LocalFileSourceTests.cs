@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Maestro.Core.Errors;
 using Maestro.Core.Models;
 using Maestro.Core.Services.Playback;
@@ -8,6 +9,9 @@ namespace Maestro.Core.Tests.Services.Playback;
 
 public class LocalFileSourceTests : IDisposable
 {
+    private const int IntegrationTimeoutMilliseconds = 10_000;
+    private const int TestAudioSeconds = 5;
+
     private readonly string _audioPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.wav");
 
     public void Dispose() => File.Delete(_audioPath);
@@ -38,6 +42,43 @@ public class LocalFileSourceTests : IDisposable
 
         await source.PauseAsync(TestContext.Current.CancellationToken);
         await source.ResumeAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact(Timeout = IntegrationTimeoutMilliseconds)]
+    public async Task PlayAsync_TrackPlaysToEnd_RaisesTrackFinished()
+    {
+        await GenerateTestAudioAsync();
+        await using var source = CreateSource();
+        var finished = new TaskCompletionSource();
+        source.TrackFinished += () => finished.TrySetResult();
+
+        await source.PlayAsync(Track.FromFile(_audioPath), TestContext.Current.CancellationToken);
+
+        await finished.Task.WaitAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact(Timeout = IntegrationTimeoutMilliseconds)]
+    public async Task PauseAsync_WhilePlaying_DoesNotRaiseTrackFinished()
+    {
+        await GenerateTestAudioAsync();
+        await using var source = CreateSource();
+        var finished = false;
+        source.TrackFinished += () => finished = true;
+
+        await source.PlayAsync(Track.FromFile(_audioPath), TestContext.Current.CancellationToken);
+        await source.PauseAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(finished);
+    }
+
+    private async Task GenerateTestAudioAsync()
+    {
+        var info = new ProcessStartInfo("ffmpeg");
+        foreach (var arg in new[] { "-loglevel", "error", "-f", "lavfi", "-i", $"sine=duration={TestAudioSeconds}", _audioPath })
+            info.ArgumentList.Add(arg);
+        using var ffmpeg = Process.Start(info)!;
+        await ffmpeg.WaitForExitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, ffmpeg.ExitCode);
     }
 
     private static LocalFileSource CreateSource()

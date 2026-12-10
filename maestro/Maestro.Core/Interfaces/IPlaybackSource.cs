@@ -9,6 +9,8 @@ namespace Maestro.Core.Interfaces;
 /// </summary>
 public interface IPlaybackSource
 {
+    event Action? TrackFinished;
+    
     /// <summary>
     /// Starts playing <paramref name="track"/>. Returns once playback has started, not when it ends.
     /// Calling it again replaces the track that is currently playing.

@@ -1,0 +1,132 @@
+using Maestro.Core.Errors;
+using Maestro.Core.Interfaces;
+using Maestro.Core.Models;
+using Maestro.Core.Services;
+using Moq;
+using Moq.AutoMock;
+
+namespace Maestro.Core.Tests.Services;
+
+public class PlaybackManagerTests
+{
+    private readonly AutoMocker _mocker = new();
+    private readonly TrackManager _tracks = new();
+    private readonly Mock<IPlaybackSource> _source;
+    private readonly PlaybackManager _manager;
+    private readonly Track _first = new("first", "First", new Uri("file:///first.mp3"));
+    private readonly Track _second = new("second", "Second", new Uri("file:///second.mp3"));
+    private bool _playing;
+
+    public PlaybackManagerTests()
+    {
+        _mocker.Use<ITrackManager>(_tracks);
+        _mocker.Use(new ErrorReporter());
+        _source = _mocker.GetMock<IPlaybackSource>();
+        _manager = _mocker.CreateInstance<PlaybackManager>();
+        _manager.PlayingChanged += playing => _playing = playing;
+    }
+
+    [Fact]
+    public async Task TrackFinished_PlaysNextTrack()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+
+        FinishTrack();
+
+        VerifyPlayed(_second);
+        Assert.True(_playing);
+    }
+
+    [Fact]
+    public async Task PlayAsync_AfterLastTrackFinished_StartsFromTop()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_second);
+        FinishTrack();
+        Assert.False(_playing);
+
+        await _manager.PlayAsync();
+
+        VerifyPlayed(_first);
+        Assert.True(_playing);
+    }
+
+    [Fact]
+    public async Task PauseThenPlay_PausesThenResumes()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+
+        await _manager.PauseAsync();
+        Assert.False(_playing);
+        _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
+
+        await _manager.PlayAsync();
+        Assert.True(_playing);
+        _source.Verify(source => source.ResumeAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task PauseAndPlay_CalledTwice_ReachSourceOnce()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+
+        await _manager.PauseAsync();
+        await _manager.PauseAsync();
+        await _manager.PlayAsync();
+        await _manager.PlayAsync();
+
+        _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _source.Verify(source => source.ResumeAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RemoveCurrentTrack_PlaysNextTrack()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+
+        await _tracks.RemoveAsync(_first.Id);
+
+        VerifyPlayed(_second);
+        Assert.True(_playing);
+    }
+
+    [Fact]
+    public async Task RemoveCurrentTrack_WhenLast_StopsPlayback()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_second);
+
+        await _tracks.RemoveAsync(_second.Id);
+
+        _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(_playing);
+    }
+
+    [Fact]
+    public async Task TrackFinished_NextTrackFails_StopsPlayback()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+        _source.Setup(source => source.PlayAsync(_second, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ArgumentException());
+
+        FinishTrack();
+
+        Assert.False(_playing);
+    }
+
+    private async Task AddTracksAsync()
+    {
+        await _tracks.AddAsync(_first);
+        await _tracks.AddAsync(_second);
+    }
+
+    private void FinishTrack() => _source.Raise(source => source.TrackFinished += null);
+
+    private void VerifyPlayed(Track track) =>
+        _source.Verify(source => source.PlayAsync(track, It.IsAny<CancellationToken>()), Times.Once);
+}

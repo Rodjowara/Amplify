@@ -1,25 +1,32 @@
+using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
-using Maestro.Core.Errors;
-using Maestro.Core.Services.Playback;
+using Maestro.Desktop.Models;
 using Qt.Quick;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace Maestro.Desktop.ViewModels;
 
-/// <summary>Debug UI for testing playback: play a local file path through the injected source.</summary>
 [QmlElement]
-public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged
+public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private readonly IPlaybackSource _source = GetRequiredService<LocalFileSource>();
+    private readonly IPlaybackManager _playback = GetRequiredService<IPlaybackManager>();
     private readonly ErrorReporter _errors = GetRequiredService<ErrorReporter>();
 
-    public string TrackPath { get; set; } = "";
+    public PlaybackViewModel()
+    {
+        _playback.TrackChanged += OnTrackChanged;
+        _playback.PlayingChanged += OnPlayingChanged;
+    }
 
-    private string _loadedPath = "";
+    public void Dispose()
+    {
+        _playback.TrackChanged -= OnTrackChanged;
+        _playback.PlayingChanged -= OnPlayingChanged;
+    }
 
     private string _trackTitle = "";
     /// <summary>Title of the current track, shown in the playback dock.</summary>
@@ -48,39 +55,13 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged
         }
     }
 
-    /// <summary>Called from QML. Starts playback without blocking the UI thread.</summary>
-    public void Play(string path) => _errors.Run(async () =>
-    {
-        var trimmedPath = path.Trim();
-        var track = Track.FromFile(trimmedPath);
-        await _source.PlayAsync(track);
-        _loadedPath = trimmedPath;
-        TrackTitle = track.Title;
-        Playing = true;
-    });
+    public void PlayTrack(TrackItem item) => _errors.Run(() => _playback.PlayAsync(item.Track));
 
-    public void TogglePlaying()
-    {
-        if (Playing)
-        {
-            _errors.Run(async () =>
-            {
-                await _source.PauseAsync();
-                Playing = false;
-            });
-            return;
-        }
+    public void TogglePlaying() => _errors.Run(() => Playing ? _playback.PauseAsync() : _playback.PlayAsync());
 
-        var path = TrackPath.Trim();
-        if (path != "" && path != _loadedPath)
-            Play(path);
-        else if (_loadedPath != "")
-            _errors.Run(async () =>
-            {
-                await _source.ResumeAsync();
-                Playing = true;
-            });
-    }
+    private void OnTrackChanged(Track? track) => TrackTitle = track?.Title ?? "";
+
+    private void OnPlayingChanged(bool playing) => Playing = playing;
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

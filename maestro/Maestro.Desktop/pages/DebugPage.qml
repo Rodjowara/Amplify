@@ -5,18 +5,29 @@ import Amplify
 
 Item {
     required property var spotify
-    required property var playback
+    required property var playlist
 
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.spacing.normal
         spacing: Theme.spacing.normal
 
-        TextField {
-            placeholderText: qsTr("Path to a local audio file")
+        RowLayout {
+            spacing: Theme.spacing.normal
             Layout.fillWidth: true
-            onTextChanged: playback.trackPath = text
-            onAccepted: if (text.trim() !== "") playback.play(text)
+
+            TextField {
+                id: pathField
+                placeholderText: qsTr("Path to a local audio file")
+                Layout.fillWidth: true
+                onAccepted: if (text.trim() !== "") playlist.addFile(text)
+            }
+
+            AmplifyButton {
+                text: qsTr("Add to playlist")
+                enabled: pathField.text.trim() !== ""
+                onClicked: playlist.addFile(pathField.text)
+            }
         }
 
         ScrollView {

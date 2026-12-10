@@ -43,6 +43,8 @@ public class PlaylistViewModel : BaseViewModel, IDisposable
         }
     }
 
+    public void AddFile(string path) => _errors.Run(() => _trackManager.AddAsync(Track.FromFile(path.Trim())));
+
     public void Remove(TrackItem track) => _ = RemoveAsync(track);
 
     private async Task RemoveAsync(TrackItem track)

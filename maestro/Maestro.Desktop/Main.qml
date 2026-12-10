@@ -80,6 +80,7 @@ ApplicationWindow {
                 PlaylistPage {
                     search: searchModel
                     playlist: playlist
+                    playback: playback
                 }
                 SettingsPage { spotify: spotify }
                 AmpPage {
@@ -88,7 +89,7 @@ ApplicationWindow {
                 }
                 DebugPage {
                     spotify: spotify
-                    playback: playback
+                    playlist: playlist
                 }
             }
         }
