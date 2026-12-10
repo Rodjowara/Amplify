@@ -94,6 +94,31 @@ public class PlaybackManagerTests
         Assert.True(_playing);
     }
 
+    [Fact]
+    public async Task RemoveCurrentTrack_WhenLast_StopsPlayback()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_second);
+
+        await _tracks.RemoveAsync(_second.Id);
+
+        _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(_playing);
+    }
+
+    [Fact]
+    public async Task TrackFinished_NextTrackFails_StopsPlayback()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+        _source.Setup(source => source.PlayAsync(_second, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ArgumentException());
+
+        FinishTrack();
+
+        Assert.False(_playing);
+    }
+
     private async Task AddTracksAsync()
     {
         await _tracks.AddAsync(_first);
