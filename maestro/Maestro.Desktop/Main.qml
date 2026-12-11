@@ -97,13 +97,15 @@ ApplicationWindow {
             }
         }
 
-        // TODO: previous/next, shuffle/repeat, seek and volume need backend support (playlist, master volume).
+        // TODO: shuffle/repeat, seek and volume need backend support (playlist, master volume).
         PlaybackDock {
             id: dock
             title: playback.trackTitle
             playing: playback.playing
             Layout.fillWidth: true
             onPlayPauseClicked: playback.togglePlaying()
+            onPreviousClicked: playback.previous()
+            onNextClicked: playback.next()
         }
     }
 

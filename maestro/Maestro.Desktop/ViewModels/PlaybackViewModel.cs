@@ -59,6 +59,10 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
 
     public void TogglePlaying() => _errors.Run(() => Playing ? _playback.PauseAsync() : _playback.PlayAsync());
 
+    public void Next() => _errors.Run(_playback.NextAsync);
+
+    public void Previous() => _errors.Run(_playback.PreviousAsync);
+
     private void OnTrackChanged(Track? track) => TrackTitle = track?.Title ?? "";
 
     private void OnPlayingChanged(bool playing) => Playing = playing;

@@ -46,7 +46,7 @@ public class PlaybackManager : IPlaybackManager
 
         tracks.TrackAdded += _queue.Add;
         tracks.TrackRemoved += OnTrackRemoved;
-        _source.TrackFinished += () => _errors.Run(() => PlayNextAsync(NextAfterCurrent()));
+        _source.TrackFinished += () => _errors.Run(() => PlayNextAsync(NextTrack));
     }
 
     public async Task PlayAsync(Track track)
@@ -81,23 +81,33 @@ public class PlaybackManager : IPlaybackManager
         Playing = false;
     }
 
+    public async Task NextAsync()
+    {
+        if (Current is not null)
+            await PlayNextAsync(NextTrack);
+    }
+
+    public async Task PreviousAsync()
+    {
+        if (Current is not null)
+            await PlayAsync(PreviousTrack ?? Current);
+    }
+
     private void OnTrackRemoved(Track track)
     {
         var wasCurrent = track.Id == Current?.Id;
-        var next = wasCurrent ? NextAfterCurrent() : null;
+        var next = wasCurrent ? NextTrack : null;
         _queue.RemoveAll(queued => queued.Id == track.Id);
 
         if (wasCurrent)
             _errors.Run(() => PlayNextAsync(next));
     }
 
-    private Track? NextAfterCurrent()
-    {
-        var currentIndex = _queue.FindIndex(queued => queued.Id == Current?.Id);
-        if (currentIndex < 0 || currentIndex + 1 >= _queue.Count)
-            return null;
-        return _queue[currentIndex + 1];
-    }
+    private int CurrentIndex => _queue.FindIndex(queued => queued.Id == Current?.Id);
+
+    private Track? NextTrack => CurrentIndex < 0 ? null : _queue.ElementAtOrDefault(CurrentIndex + 1);
+
+    private Track? PreviousTrack => _queue.ElementAtOrDefault(CurrentIndex - 1);
 
     private async Task PlayNextAsync(Track? next)
     {
