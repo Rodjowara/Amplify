@@ -3,6 +3,8 @@ using Grpc.Core;
 using Grpc.Core.Interceptors;
 using Grpc.Net.Client;
 using Maestro.Core.Errors;
+using Maestro.Core.Interfaces;
+using Maestro.Core.Mappers;
 using Maestro.Core.Models;
 using System.Data.SqlTypes;
 using System.Net;
@@ -28,6 +30,7 @@ public class AmpConnection : IDisposable
     private static DateTime Deadline => DateTime.UtcNow.Add(TimeSpan.FromSeconds(3));
 
     public Amp Amp { get; }
+    public bool IsConnected { get; private set; }
     public event Action<AmpState>? StateChanged;
 
     internal AmpConnection(Amp amp, AmpConnectionOptions options)
@@ -64,7 +67,7 @@ public class AmpConnection : IDisposable
         _channel.Dispose();
     }
 
-    internal async Task WatchStateAsync()
+    internal async Task WatchStateAsync(IPlaybackManager playback)
     {
         var ct = _cancellation.Token;
 
@@ -77,11 +80,14 @@ public class AmpConnection : IDisposable
                 {
                     SnapcastHost = GetLocalIpAddress(),
                     SnapcastPort = _options.SnapcastPort,
+                    Track = playback.Current?.ToTrackDto(),
                 };
 
                 using var call = _client.WatchState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
+                    IsConnected = true;
+
                     var state = new AmpState
                     {
                         IsOnline = true,
@@ -107,6 +113,7 @@ public class AmpConnection : IDisposable
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (MaestroException) { }
 
+            IsConnected = false;
             StateChanged?.Invoke(new AmpState { IsOnline = false });
 
             try { await Task.Delay(TimeSpan.FromMilliseconds(500), ct); }
@@ -132,6 +139,16 @@ public class AmpConnection : IDisposable
         request.EqGainsDb.Add(setting.EqGainsDb);
 
         await _client.SetSettingsAsync(request, null, Deadline, ct);
+    }
+
+    public async Task SetTrackAsync(Track? track, CancellationToken ct)
+    {
+        var request = new SetTrackRequest
+        {
+            Track = track?.ToTrackDto()
+        };
+
+        await _client.SetTrackAsync(request, null, Deadline, ct);
     }
 
     private string GetLocalIpAddress()

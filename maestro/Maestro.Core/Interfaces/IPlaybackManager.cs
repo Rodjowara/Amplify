@@ -7,6 +7,8 @@ public interface IPlaybackManager
     event Action<Track?>? TrackChanged;
     event Action<bool>? PlayingChanged;
 
+    Track? Current { get; }
+
     Task PlayAsync();
     Task PlayAsync(Track track);
     Task PauseAsync();
