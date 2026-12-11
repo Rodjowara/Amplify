@@ -10,4 +10,6 @@ public interface IPlaybackManager
     Task PlayAsync();
     Task PlayAsync(Track track);
     Task PauseAsync();
+    Task NextAsync();
+    Task PreviousAsync();
 }
