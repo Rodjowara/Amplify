@@ -104,11 +104,18 @@ public class SnapcastServer(SnapcastOptions options, ErrorReporter errors, ILogg
         while (!ct.IsCancellationRequested)
         {
             var data = new byte[BytesPerChunk];
+            // TODO: remove log before merging
+            var readStart = SnapcastClock.MicrosecondsNow();
             var size = await stream.ReadAtLeastAsync(data, BytesPerChunk, false, ct);
+            var readMs = (SnapcastClock.MicrosecondsNow() - readStart) / MicrosecondsPerMillisecond;
             if (size == 0) return;
 
             var timestamp = start + frame * MicrosecondsPerSecond / options.SampleRate;
             var now = SnapcastClock.MicrosecondsNow();
+
+            var lateMs = (now - timestamp) / MicrosecondsPerMillisecond;
+            if (lateMs > options.ChunkMilliseconds)
+                Console.Error.WriteLine($"[stutter] chunk {lateMs} ms late, read took {readMs} ms, thread {Environment.CurrentManagedThreadId}, ctx {SynchronizationContext.Current?.GetType().Name ?? "none"}{(lateMs * MicrosecondsPerMillisecond > MaxLagMicroseconds ? "  -> CLOCK RESET (audible gap)" : "")}");
 
             if (now - timestamp > MaxLagMicroseconds)
             {

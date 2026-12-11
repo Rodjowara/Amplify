@@ -159,7 +159,7 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
         {
             try
             {
-                await server.SendAsync(ffmpeg.StandardOutput.BaseStream, ct);
+                await Task.Run(() => server.SendAsync(ffmpeg.StandardOutput.BaseStream, ct), ct);
                 finished = !ct.IsCancellationRequested;
             }
             catch (OperationCanceledException)
