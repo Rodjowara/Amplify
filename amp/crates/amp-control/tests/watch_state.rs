@@ -37,7 +37,8 @@ async fn watch_state(
     port: u32,
 ) -> Result<Streaming<WatchStateResponse>, tonic::Status> {
     client
-        .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port })
+        // TODO: Maceo
+        .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port, track: None })
         .await
         .map(|response| response.into_inner())
 }

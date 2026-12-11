@@ -8,9 +8,34 @@ namespace Maestro.Core.Services;
 
 public class AmpManager : IAmpManager, IDisposable
 {
+    private readonly IPlaybackManager _playback;
+    private readonly ErrorReporter _errors;
     private readonly Dictionary<Guid, AmpConnection> _connections = new();
     public event Action<AmpConnection>? Added;
     public event Action<AmpConnection>? Removed;
+
+    public AmpManager(IPlaybackManager playback, ErrorReporter errors)
+    {
+        _playback = playback;
+        _errors = errors;
+
+        _playback.TrackChanged += OnTrackChanged;
+    }
+
+    public void Dispose()
+    {
+        _playback.TrackChanged -= OnTrackChanged;
+
+        foreach (var connection in _connections.Values)
+        {
+            connection.Dispose();
+        }
+
+        _connections.Clear();
+    }
+
+    private void OnTrackChanged(Track? track) => _errors.Run(() => SetTrackAsync(track));
+
 
     public Task AddAsync(string name, string ip)
     {
@@ -28,7 +53,7 @@ public class AmpManager : IAmpManager, IDisposable
 
         Added?.Invoke(connection);
 
-        _ = connection.WatchStateAsync();
+        _ = connection.WatchStateAsync(_playback);
 
         return Task.CompletedTask;
     }
@@ -43,14 +68,13 @@ public class AmpManager : IAmpManager, IDisposable
         return Task.CompletedTask;
     }
 
-    public void Dispose()
+    private Task SetTrackAsync(Track? track, CancellationToken ct = default)
     {
-        foreach (var connection in _connections.Values)
-        {
-            connection.Dispose();
-        }
+        var tasks = _connections.Values
+            .Where(connection => connection.IsConnected)
+            .Select(connection => connection.SetTrackAsync(track, ct));
 
-        _connections.Clear();
+        return Task.WhenAll(tasks);
     }
 
     // TODO: test

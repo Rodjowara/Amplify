@@ -14,10 +14,10 @@ public class PlaybackManager : IPlaybackManager
     public event Action<bool>? PlayingChanged;
 
     private Track? _current;
-    private Track? Current
+    public Track? Current
     {
         get => _current;
-        set
+        private set
         {
             if (_current == value)
                 return;

@@ -7,7 +7,7 @@ use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, SetSettingsResponse, WatchStateRequest, WatchStateResponse};
+use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, SetSettingsResponse, SetTrackRequest, SetTrackResponse, WatchStateRequest,WatchStateResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const MONITOR_BUFFER_SIZE: usize = 1;
@@ -158,6 +158,14 @@ impl AmpService for MaestroService {
         })?;
 
         Ok(Response::new(SetSettingsResponse {}))
+    }
+
+    async fn set_track(
+        &self,
+        _request: Request<SetTrackRequest>,
+    ) -> Result<Response<SetTrackResponse>, Status> {
+        // TODO: Maceo
+        Ok(Response::new(SetTrackResponse {}))
     }
 }
 
