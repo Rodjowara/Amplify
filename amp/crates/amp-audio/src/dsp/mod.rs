@@ -4,7 +4,7 @@ mod phase;
 mod eq;
 pub mod channels;
 
-use amp_core::state::{AmpState, MAX_VOLUME_DB};
+use amp_core::state::{self, AmpState, MAX_VOLUME_DB};
 use gain::Gain;
 use delay::Delay;
 use phase::Phase;
@@ -44,11 +44,16 @@ impl Chain {
     }
 
     pub(crate) fn apply(&mut self, state: &AmpState) {
+        if state.solo_exists && !state.solo {
+            self.muted = true;
+        } else {
+            self.muted = state.muted;
+        }
+
         self.gain.set_gain_db(state.gain_tenths_db as f32 / TENTHS_PER_DB);
         self.delay.set_delay_ms(state.delay_usec as f32 / USEC_PER_MSEC);
         self.phase.set_phase_shift(state.phase);
         self.eq.set_gains_db(&state.eq_gains_db);
-        self.muted = state.muted;
         self.volume_db = state.volume_db;
     }
 
