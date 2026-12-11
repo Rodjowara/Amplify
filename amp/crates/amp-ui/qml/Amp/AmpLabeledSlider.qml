@@ -24,6 +24,10 @@ ColumnLayout {
     }
     readonly property real roundedValue: Number(slider.value.toFixed(decimalPlaces)) + 0
 
+    function formatValue(value: real): string {
+        return (root.showPlusSign && value > 0 ? "+" : "") + value.toFixed(root.decimalPlaces) + root.unit
+    }
+
     signal moved(real newValue)
 
     onValueChanged: slider.value = value
@@ -48,55 +52,72 @@ ColumnLayout {
         variant: AmplifyButton.Variant.Ghost
         textColor: Theme.colors.textMuted
         padding: 0
-        implicitWidth: Theme.size.compactControlHeight
-        implicitHeight: Theme.size.compactControlHeight
+        implicitWidth: Theme.size.controlHeight
+        implicitHeight: Theme.size.controlHeight
         radius: Theme.radius.round
+        font.pixelSize: Theme.fontSize.large
         Layout.alignment: Qt.AlignCenter
     }
 
-    spacing: Theme.spacing.small
+    spacing: Theme.spacing.normal
+
+    TextMetrics {
+        id: fromValueMetrics
+        font.pixelSize: Theme.fontSize.normal
+        text: root.formatValue(slider.from)
+    }
+
+    TextMetrics {
+        id: toValueMetrics
+        font.pixelSize: Theme.fontSize.normal
+        text: root.formatValue(slider.to)
+    }
 
     GridLayout {
-        columns: root.horizontal ? 2 : 1
-        rowSpacing: Theme.spacing.small
-        columnSpacing: Theme.spacing.small
+        columns: 2
+        rowSpacing: Theme.spacing.normal
+        columnSpacing: Theme.spacing.normal
         Layout.fillHeight: false
+        Layout.fillWidth: root.horizontal
+        Layout.alignment: Qt.AlignHCenter
 
         Text {
             text: root.label
             color: root.enabled ? Theme.colors.textSubtle : Theme.colors.disabledText
-            font.pixelSize: Theme.fontSize.small
+            font.pixelSize: Theme.fontSize.normal
             font.capitalization: root.horizontal ? Font.AllUppercase : Font.MixedCase
             elide: Text.ElideRight
-            horizontalAlignment: root.horizontal ? Text.AlignLeft : Text.AlignHCenter
-            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignLeft
+            Layout.fillWidth: root.horizontal
         }
 
         Text {
-            text: (root.showPlusSign && root.roundedValue > 0 ? "+" : "") + root.roundedValue.toFixed(root.decimalPlaces) + root.unit
+            text: root.formatValue(root.roundedValue)
             color: root.enabled ? Theme.colors.textMuted : Theme.colors.disabledText
-            font.pixelSize: Theme.fontSize.small
-            horizontalAlignment: Text.AlignHCenter
-            Layout.fillWidth: !root.horizontal
+            font.pixelSize: Theme.fontSize.normal
+            horizontalAlignment: Text.AlignRight
+            Layout.preferredWidth: Math.max(fromValueMetrics.advanceWidth, toValueMetrics.advanceWidth)
         }
     }
 
     GridLayout {
-        rowSpacing: Theme.spacing.small
-        columnSpacing: Theme.spacing.small
+        rowSpacing: Theme.spacing.normal
+        columnSpacing: Theme.spacing.normal
 
         StepButton {
             text: "-"
             enabled: root.roundedValue > slider.from
-            Layout.row: root.horizontal ? 0 : 2
+            Layout.row: root.horizontal ? 0 : 1
             Layout.column: 0
             onClicked: root.stepBy(-1)
         }
 
         AmplifySlider {
             id: slider
-            Layout.row: root.horizontal ? 0 : 1
+            handleTouchSize: Theme.size.controlHeight
+            Layout.row: 0
             Layout.column: root.horizontal ? 1 : 0
+            Layout.columnSpan: root.horizontal ? 1 : 2
             Layout.fillWidth: true
             Layout.fillHeight: !root.horizontal
             Layout.alignment: Qt.AlignCenter
@@ -106,8 +127,8 @@ ColumnLayout {
         StepButton {
             text: "+"
             enabled: root.roundedValue < slider.to
-            Layout.row: 0
-            Layout.column: root.horizontal ? 2 : 0
+            Layout.row: root.horizontal ? 0 : 1
+            Layout.column: root.horizontal ? 2 : 1
             onClicked: root.stepBy(1)
         }
     }

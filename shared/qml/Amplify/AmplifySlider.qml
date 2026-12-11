@@ -8,6 +8,7 @@ Slider {
 
     property color fillColor: Theme.colors.primary
     property color trackColor: Theme.colors.disabled
+    property int handleTouchSize: Theme.size.sliderHandle
 
     focusPolicy: Qt.NoFocus
 
@@ -23,24 +24,34 @@ Slider {
 
         // Filled part: from the start to the handle (bottom-up when vertical).
         Rectangle {
-            width: control.horizontal ? control.visualPosition * parent.width : parent.width
-            height: control.horizontal ? parent.height : (1 - control.visualPosition) * parent.height
-            y: control.horizontal ? 0 : control.visualPosition * parent.height
+            readonly property real handleCenter: control.horizontal
+                ? control.handle.width / 2 + control.visualPosition * (parent.width - control.handle.width)
+                : control.handle.height / 2 + control.visualPosition * (parent.height - control.handle.height)
+
+            width: control.horizontal ? handleCenter : parent.width
+            height: control.horizontal ? parent.height : parent.height - handleCenter
+            y: control.horizontal ? 0 : handleCenter
             radius: parent.radius
             color: control.enabled ? control.fillColor : Theme.colors.disabledText
         }
     }
 
-    handle: Rectangle {
+    handle: Item {
         x: control.leftPadding + (control.horizontal
             ? control.visualPosition * (control.availableWidth - width)
             : (control.availableWidth - width) / 2)
         y: control.topPadding + (control.horizontal
             ? (control.availableHeight - height) / 2
             : control.visualPosition * (control.availableHeight - height))
-        implicitWidth: Theme.size.sliderHandle
-        implicitHeight: Theme.size.sliderHandle
-        radius: width / 2
-        color: control.enabled ? Theme.colors.text : Theme.colors.disabledText
+        implicitWidth: control.handleTouchSize
+        implicitHeight: control.handleTouchSize
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Theme.size.sliderHandle
+            height: Theme.size.sliderHandle
+            radius: width / 2
+            color: control.enabled ? Theme.colors.text : Theme.colors.disabledText
+        }
     }
 }
