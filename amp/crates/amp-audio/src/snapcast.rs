@@ -328,6 +328,8 @@ impl SnapcastConnection {
 
             pull_stream_bytes(
                 &mut stream,
+                &mut self.resampler,
+                stream_channels,
                 server_now_usec,
                 dac_latency_usec,
                 &mut raw_bytes,
@@ -353,6 +355,8 @@ impl SnapcastConnection {
 
         pull_stream_bytes(
             &mut stream,
+            &mut self.resampler,
+            stream_channels,
             server_now_usec,
             dac_latency_usec,
             &mut raw_bytes,
@@ -384,6 +388,8 @@ impl SnapcastConnection {
 
 fn pull_stream_bytes(
     stream: &mut Stream,
+    resampler: &mut Resampler,
+    stream_channels: usize,
     server_now_usec: i64,
     dac_latency_usec: i64,
     raw_bytes: &mut [u8],
@@ -396,8 +402,9 @@ fn pull_stream_bytes(
         frames,
     );
 
-    if !active && stream.chunk_count() == 0 {
+    if !active {
         stream.clear();
+        resampler.reset(stream_channels);
     }
 }
 
@@ -638,5 +645,79 @@ mod tests {
         for &sample in &output[LOOKAHEAD_FRAMES..] {
             assert!((sample - expected).abs() < FLOAT_EPSILON);
         }
+    }
+
+    #[test]
+    fn recovers_when_hard_sync_stalls_with_queued_chunks() {
+        use snapcast_client::stream::PcmChunk;
+        use snapcast_proto::{SampleFormat, types::Timeval};
+
+        const BUFFER_MS: i64 = 250;
+        const USEC_PER_MSEC: i64 = 1_000;
+        const USEC_PER_SEC: i64 = 1_000_000;
+        const CHUNK_DURATION_USEC: i64 = 20_000;
+        const NONZERO_PCM_BYTE: u8 = 0x40;
+        const STALE_START_CHUNK: i64 = 36;
+        const QUEUED_END_CHUNK: i64 = 52;
+        const STALL_NOW_USEC: i64 = 1_000_000;
+        const RECOVERY_CHUNKS: i64 = 15;
+        const FILLING_CHECK_USEC: i64 = 1_100_000;
+
+        let format = SampleFormat::new(RATE_48K, PCM16_BITS, TEST_CHANNELS as u16);
+        let chunk_bytes = TEST_CHUNK_FRAMES * format.frame_size() as usize;
+        let make_chunk = |start_usec: i64| {
+            let timestamp = Timeval {
+                sec: (start_usec / USEC_PER_SEC) as i32,
+                usec: (start_usec % USEC_PER_SEC) as i32,
+            };
+            PcmChunk::new(timestamp, vec![NONZERO_PCM_BYTE; chunk_bytes], format)
+        };
+
+        let mut stream = Stream::new(format);
+        stream.set_buffer_ms(BUFFER_MS);
+        let mut resampler = Resampler::default();
+        let mut raw_bytes = vec![0u8; chunk_bytes];
+
+        for index in STALE_START_CHUNK..QUEUED_END_CHUNK {
+            stream.add_chunk(make_chunk(index * CHUNK_DURATION_USEC));
+        }
+
+        pull_stream_bytes(
+            &mut stream,
+            &mut resampler,
+            TEST_CHANNELS,
+            STALL_NOW_USEC,
+            0,
+            &mut raw_bytes,
+            TEST_CHUNK_FRAMES as u32,
+        );
+        assert_eq!(stream.chunk_count(), 0);
+
+        for index in 0..RECOVERY_CHUNKS {
+            stream.add_chunk(make_chunk(STALL_NOW_USEC + index * CHUNK_DURATION_USEC));
+        }
+
+        pull_stream_bytes(
+            &mut stream,
+            &mut resampler,
+            TEST_CHANNELS,
+            FILLING_CHECK_USEC,
+            0,
+            &mut raw_bytes,
+            TEST_CHUNK_FRAMES as u32,
+        );
+        assert!(stream.chunk_count() > 0);
+
+        let aligned_now_usec = STALL_NOW_USEC + BUFFER_MS * USEC_PER_MSEC;
+        pull_stream_bytes(
+            &mut stream,
+            &mut resampler,
+            TEST_CHANNELS,
+            aligned_now_usec,
+            0,
+            &mut raw_bytes,
+            TEST_CHUNK_FRAMES as u32,
+        );
+        assert!(raw_bytes.contains(&NONZERO_PCM_BYTE));
     }
 }
