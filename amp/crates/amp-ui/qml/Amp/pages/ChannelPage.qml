@@ -12,13 +12,14 @@ Item {
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.spacing.small
+            spacing: Theme.spacing.normal
 
             AmplifyButton {
                 text: qsTr("Left")
                 checkable: true
                 checked: root.backend.leftChannel
                 onToggled: root.backend.leftChannel = checked
+                horizontalPadding: Theme.spacing.large
             }
 
             AmplifyButton {
@@ -26,6 +27,7 @@ Item {
                 checkable: true
                 checked: root.backend.rightChannel
                 onToggled: root.backend.rightChannel = checked
+                horizontalPadding: Theme.spacing.large
             }
 
             AmplifyButton {
@@ -33,19 +35,20 @@ Item {
                 checkable: true
                 checked: root.backend.wooferChannel
                 onToggled: root.backend.wooferChannel = checked
+                horizontalPadding: Theme.spacing.large
             }
         }
 
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.spacing.small
+            spacing: Theme.spacing.normal
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 rightPadding: Theme.spacing.small
                 text: qsTr("Phase")
                 color: Theme.colors.textSubtle
-                font.pixelSize: Theme.fontSize.small
+                font.pixelSize: Theme.fontSize.normal
                 font.capitalization: Font.AllUppercase
             }
 
@@ -55,7 +58,6 @@ Item {
                 autoExclusive: true
                 checked: !root.backend.phase
                 onToggled: if (checked) root.backend.phase = false
-                implicitHeight: Theme.size.compactControlHeight
                 horizontalPadding: Theme.spacing.large
             }
 
@@ -65,7 +67,6 @@ Item {
                 autoExclusive: true
                 checked: root.backend.phase
                 onToggled: if (checked) root.backend.phase = true
-                implicitHeight: Theme.size.compactControlHeight
                 horizontalPadding: Theme.spacing.large
             }
         }
@@ -78,12 +79,14 @@ Item {
                 text: qsTr("Mute")
                 checked: root.backend.muted
                 onToggled: root.backend.muted = checked
+                implicitHeight: Theme.size.controlHeight
             }
 
             AmplifyCheckBox {
                 text: qsTr("Solo")
                 checked: root.backend.solo
                 onToggled: root.backend.solo = checked
+                implicitHeight: Theme.size.controlHeight
             }
         }
     }

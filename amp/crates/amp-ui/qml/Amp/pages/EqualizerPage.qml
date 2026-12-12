@@ -16,7 +16,7 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: Theme.spacing.large
+        anchors.margins: Theme.spacing.normal
         spacing: Theme.spacing.normal
 
         Repeater {

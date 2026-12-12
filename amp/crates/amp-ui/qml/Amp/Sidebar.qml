@@ -18,7 +18,7 @@ Rectangle {
         id: sidebarColumn
         anchors.fill: parent
         anchors.margins: Theme.spacing.normal
-        spacing: Theme.spacing.small
+        spacing: Theme.spacing.normal
 
         Repeater {
             model: root.pages
