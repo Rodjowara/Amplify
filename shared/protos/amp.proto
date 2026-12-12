@@ -9,12 +9,22 @@ import "google/protobuf/empty.proto";
 service AmpService {
 	rpc WatchState(WatchStateRequest) returns (stream WatchStateResponse);
 	rpc SetSettings(AmpSettings) returns (SetSettingsResponse);
+	rpc SetTrack(SetTrackRequest) returns (SetTrackResponse);
+}
+
+message TrackDto
+{
+	string title = 1;
+	string artist = 2;
+	string art_url = 3;
 }
 
 message WatchStateRequest
 {
 	string snapcast_host = 1;
 	uint32 snapcast_port = 2;
+
+	optional TrackDto track = 3;
 }
 
 message AmpSettings {
@@ -36,3 +46,8 @@ message WatchStateResponse {
 }
 
 message SetSettingsResponse {}
+
+message SetTrackRequest {
+	optional TrackDto track = 1;
+}
+message SetTrackResponse {}
