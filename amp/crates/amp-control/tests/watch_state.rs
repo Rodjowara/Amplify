@@ -54,6 +54,18 @@ async fn next_volume(stream: &mut Streaming<WatchStateResponse>) -> f32 {
         .expect("volume missing")
 }
 
+async fn wait_until_stopped(fixture: &Fixture) {
+    tokio::time::timeout(UPDATE_TIMEOUT, async {
+        while fixture.state.read().unwrap().maestro_connected {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("still connected");
+    assert!(fixture.state.read().unwrap().snapserver.is_none());
+    assert!(fixture.slot.lock().unwrap().is_none());
+}
+
 #[tokio::test]
 async fn rejects_invalid_input() {
     let mut fixture = start_amp().await;
@@ -85,13 +97,7 @@ async fn connects_and_sends_current_volume_and_then_changes() {
     assert_eq!(next_volume(&mut stream).await, MAX_VOLUME_DB);
 
     drop(stream);
-    tokio::time::timeout(UPDATE_TIMEOUT, async {
-        while fixture.state.read().unwrap().maestro_connected {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("still connected");
+    wait_until_stopped(&fixture).await;
 }
 
 #[tokio::test]
@@ -119,10 +125,17 @@ async fn new_watch_replaces_the_old_stream() {
     let first = start_test_snapserver().await;
     let second = start_test_snapserver().await;
 
-    watch_state(&mut fixture.client, "127.0.0.1", first as u32).await.unwrap();
-    watch_state(&mut fixture.client, "127.0.0.1", second as u32).await.unwrap();
+    let old_stream = watch_state(&mut fixture.client, "127.0.0.1", first as u32).await.unwrap();
+    let new_stream = watch_state(&mut fixture.client, "127.0.0.1", second as u32).await.unwrap();
 
+    drop(old_stream);
+    tokio::time::sleep(NO_UPDATE_WAIT).await;
     assert_eq!(fixture.state.read().unwrap().snapserver.as_ref().unwrap().port, second);
+    assert!(fixture.state.read().unwrap().maestro_connected);
+    assert!(fixture.slot.lock().unwrap().is_some());
+
+    drop(new_stream);
+    wait_until_stopped(&fixture).await;
 }
 
 #[tokio::test]
@@ -130,10 +143,13 @@ async fn failed_watch_clears_the_previous_stream() {
     let mut fixture = start_amp().await;
     let good = start_test_snapserver().await;
 
-    watch_state(&mut fixture.client, "127.0.0.1", good as u32).await.unwrap();
+    let old_stream = watch_state(&mut fixture.client, "127.0.0.1", good as u32).await.unwrap();
     let err = watch_state(&mut fixture.client, "127.0.0.1", free_port() as u32).await.unwrap_err();
 
     assert_eq!(err.code(), tonic::Code::FailedPrecondition);
     assert!(fixture.state.read().unwrap().snapserver.is_none());
     assert!(fixture.slot.lock().unwrap().is_none());
+
+    drop(old_stream);
+    wait_until_stopped(&fixture).await;
 }

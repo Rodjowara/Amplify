@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
@@ -16,7 +17,7 @@ pub struct MaestroService {
     state: SharedState,
     slot: PlaybackSource,
     // Held for the whole handshake so concurrent handshakes run one at a time.
-    handshake_lock: Mutex<()>,
+    current_watch_number: Arc<Mutex<u64>>,
     state_changes: watch::Receiver<()>,
 }
 
@@ -32,7 +33,7 @@ impl MaestroService {
                     change_sender.send_replace(());
                 }
             }));
-        Self { state, slot, handshake_lock: Mutex::new(()), state_changes }
+        Self { state, slot, current_watch_number: Arc::default(), state_changes }
     }
 }
 
@@ -55,7 +56,7 @@ impl AmpService for MaestroService {
             .filter(|p| *p != 0)
             .ok_or_else(|| Status::invalid_argument("snapcast_port must be between 1 and 65535"))?;
 
-        let _handshake_guard = self.handshake_lock.lock().await;
+        let mut current_watch_number = self.current_watch_number.lock().await;
 
         // Silence the output first, then stop the old stream and clear the old config.
         let old = self.slot.lock().expect("slot lock poisoned").take();
@@ -73,21 +74,25 @@ impl AmpService for MaestroService {
 
         // Let the audio output start playing this stream.
         *self.slot.lock().expect("slot lock poisoned") = Some(connection);
-        self.state.write().expect("state lock poisoned").snapserver = Some(SnapserverAddress {
-            host: req.snapcast_host,
-            port,
-        });
+        {
+            let mut state = self.state.write().expect("state lock poisoned");
+            state.snapserver = Some(SnapserverAddress { host: req.snapcast_host, port });
+            state.set_maestro_connected(true);
+        }
+        *current_watch_number += 1;
+        let watch_number = *current_watch_number;
 
         println!("Connection successful!");
 
         let (sender, receiver) = mpsc::channel(MONITOR_BUFFER_SIZE);
 
         let state = self.state.clone();
+        let slot = self.slot.clone();
+        let current_watch_number = self.current_watch_number.clone();
         let mut state_changes = self.state_changes.clone();
 
         tokio::spawn(async move {
             loop {
-                state.write().expect("state lock poisoned").set_maestro_connected(true);
                 state_changes.mark_unchanged();
                 let response = WatchStateResponse {
                     settings: Some(settings_snapshot(&state.read().expect("state lock poisoned"))),
@@ -100,7 +105,18 @@ impl AmpService for MaestroService {
                     Ok(()) = state_changes.changed() => {}
                 }
             }
-            state.write().expect("state lock poisoned").set_maestro_connected(false);
+
+            let current_watch_number = current_watch_number.lock().await;
+            if *current_watch_number != watch_number {
+                return;
+            }
+            let connection = slot.lock().expect("slot lock poisoned").take();
+            if let Some(connection) = connection {
+                connection.stop().await;
+            }
+            let mut state = state.write().expect("state lock poisoned");
+            state.snapserver = None;
+            state.set_maestro_connected(false);
         });
 
         Ok(Response::new(ReceiverStream::new(receiver)))
