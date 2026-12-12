@@ -61,13 +61,12 @@ Item {
 
         AmpLabeledSlider {
             label: qsTr("Crossover")
-            logarithmic: true
-            from: 20
-            to: 20000
-            stepSize: 0.001
-            fineStepSize: 1
-            unit: " Hz"
+            from: 40
+            to: 250
             value: root.backend.crossoverHz
+            stepSize: 1
+            fineStepSize: 0.1
+            unit: " Hz"
             Layout.fillWidth: true
             Layout.preferredWidth: 1
             onMoved: newValue => root.backend.crossoverHz = newValue

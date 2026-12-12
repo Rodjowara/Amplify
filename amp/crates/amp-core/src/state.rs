@@ -31,8 +31,8 @@ pub const MIN_DELAY_USEC: u32 = 0;
 pub const MAX_DELAY_USEC: u32 = 30_000;
 const DEFAULT_DELAY_USEC: u32 = 0;
 
-pub const MIN_CROSSOVER_HZ: f32 = 20.0;
-pub const MAX_CROSSOVER_HZ: f32 = 20000.0;
+pub const MIN_CROSSOVER_HZ: f32 = 40.0;
+pub const MAX_CROSSOVER_HZ: f32 = 250.0;
 const DEFAULT_CROSSOVER_HZ: f32 = 120.0;
 
 pub const EQ_BAND_COUNT: usize = 10;
@@ -178,6 +178,11 @@ impl AmpState {
     pub fn set_channels(&mut self, channels: Channels) {
         if self.channels != channels {
             self.channels = channels;
+            if self.channels.woofer {
+                self.woofer_exists = true;
+            }else{
+                self.woofer_exists = false;
+            }
             self.notify_listeners();
         }
     }
