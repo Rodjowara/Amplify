@@ -9,24 +9,24 @@ Slider {
     property color fillColor: Theme.colors.primary
     property color trackColor: Theme.colors.disabled
     property int handleTouchSize: Theme.size.sliderHandle
+    readonly property real trackInset: (handleTouchSize - Theme.size.sliderHandle) / 2
 
     focusPolicy: Qt.NoFocus
 
     background: Rectangle {
-        x: control.leftPadding + (control.horizontal ? 0 : (control.availableWidth - width) / 2)
-        y: control.topPadding + (control.horizontal ? (control.availableHeight - height) / 2 : 0)
+        x: control.leftPadding + (control.horizontal ? control.trackInset : (control.availableWidth - width) / 2)
+        y: control.topPadding + (control.horizontal ? (control.availableHeight - height) / 2 : control.trackInset)
         implicitWidth: control.horizontal ? 200 : Theme.size.sliderTrack
         implicitHeight: control.horizontal ? Theme.size.sliderTrack : 200
-        width: control.horizontal ? control.availableWidth : implicitWidth
-        height: control.horizontal ? implicitHeight : control.availableHeight
+        width: control.horizontal ? control.availableWidth - 2 * control.trackInset : implicitWidth
+        height: control.horizontal ? implicitHeight : control.availableHeight - 2 * control.trackInset
         radius: Theme.size.sliderTrack / 2
         color: control.trackColor
 
         // Filled part: from the start to the handle (bottom-up when vertical).
         Rectangle {
-            readonly property real handleCenter: control.horizontal
-                ? control.handle.width / 2 + control.visualPosition * (parent.width - control.handle.width)
-                : control.handle.height / 2 + control.visualPosition * (parent.height - control.handle.height)
+            readonly property real handleCenter: Theme.size.sliderHandle / 2
+                + control.visualPosition * ((control.horizontal ? parent.width : parent.height) - Theme.size.sliderHandle)
 
             width: control.horizontal ? handleCenter : parent.width
             height: control.horizontal ? parent.height : parent.height - handleCenter
