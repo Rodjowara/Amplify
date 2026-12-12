@@ -6,28 +6,45 @@ ColumnLayout {
     id: root
 
     property alias orientation: slider.orientation
-    property alias from: slider.from
-    property alias to: slider.to
+    property real from: 0
+    property real to: 1
     property real value
     property alias stepSize: slider.stepSize
     readonly property alias horizontal: slider.horizontal
 
+    property bool logarithmic: false
     property real fineStepSize: stepSize
     property string label: ""
     property string unit: ""
     property bool showPlusSign: false
 
+    readonly property real minPosition: 0
+    readonly property real maxPosition: 1
     readonly property real effectiveFineStep: fineStepSize > 0 ? fineStepSize : stepSize
     readonly property int decimalPlaces: {
         const fraction = effectiveFineStep.toString().split(".")[1]
         return fraction ? fraction.length : 0
     }
-    readonly property real roundedValue: Number(slider.value.toFixed(decimalPlaces)) + 0
+    readonly property real currentValue: root.fromPosition(slider.value)
+    readonly property real roundedValue: Number(root.currentValue.toFixed(decimalPlaces)) + 0
 
     signal moved(real newValue)
 
-    onValueChanged: slider.value = value
-    Component.onCompleted: slider.value = value
+    onValueChanged: slider.value = root.toPosition(value)
+    Component.onCompleted: slider.value = root.toPosition(value)
+
+    function toPosition(realValue: real): real {
+        if (!root.logarithmic)
+            return realValue
+        const clamped = Math.min(root.to, Math.max(root.from, realValue))
+        return Math.log(clamped / root.from) / Math.log(root.to / root.from)
+    }
+
+    function fromPosition(position: real): real {
+        if (!root.logarithmic)
+            return position
+        return root.from * Math.pow(root.to / root.from, position)
+    }
 
     function stepBy(stepCount: int) {
         if (root.effectiveFineStep <= 0) {
@@ -36,12 +53,12 @@ ColumnLayout {
             else
                 slider.decrease()
         } else {
-            const stepsFromMin = Math.round((slider.value - slider.from) / root.effectiveFineStep) + stepCount
-            const unclamped = slider.from + stepsFromMin * root.effectiveFineStep
-            const clamped = Math.min(slider.to, Math.max(slider.from, unclamped))
-            slider.value = Number(clamped.toFixed(root.decimalPlaces))
+            const stepsFromMin = Math.round((root.currentValue - root.from) / root.effectiveFineStep) + stepCount
+            const unclamped = root.from + stepsFromMin * root.effectiveFineStep
+            const clamped = Math.min(root.to, Math.max(root.from, unclamped))
+            slider.value = root.toPosition(Number(clamped.toFixed(root.decimalPlaces)))
         }
-        root.moved(slider.value)
+        root.moved(root.logarithmic ? root.roundedValue : slider.value)
     }
 
     component StepButton: AmplifyButton {
@@ -87,7 +104,7 @@ ColumnLayout {
 
         StepButton {
             text: "-"
-            enabled: root.roundedValue > slider.from
+            enabled: root.roundedValue > root.from
             Layout.row: root.horizontal ? 0 : 2
             Layout.column: 0
             onClicked: root.stepBy(-1)
@@ -95,17 +112,19 @@ ColumnLayout {
 
         AmplifySlider {
             id: slider
+            from: root.logarithmic ? root.minPosition : root.from
+            to: root.logarithmic ? root.maxPosition : root.to
             Layout.row: root.horizontal ? 0 : 1
             Layout.column: root.horizontal ? 1 : 0
             Layout.fillWidth: true
             Layout.fillHeight: !root.horizontal
             Layout.alignment: Qt.AlignCenter
-            onMoved: root.moved(value)
+            onMoved: root.moved(root.logarithmic ? root.roundedValue : value)
         }
 
         StepButton {
             text: "+"
-            enabled: root.roundedValue < slider.to
+            enabled: root.roundedValue < root.to
             Layout.row: 0
             Layout.column: root.horizontal ? 2 : 0
             onClicked: root.stepBy(1)

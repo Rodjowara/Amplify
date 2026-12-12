@@ -2,13 +2,15 @@ mod gain;
 mod delay;
 mod phase;
 mod eq;
+mod crossover;
 pub mod channels;
 
-use amp_core::state::{self, AmpState, MAX_VOLUME_DB};
+use amp_core::state::{AmpState, MAX_VOLUME_DB};
 use gain::Gain;
 use delay::Delay;
 use phase::Phase;
 use eq::Equalizer;
+use crossover::{Crossover, Mode as CrossoverMode};
 
 const TENTHS_PER_DB: f32 = 10.0;
 const USEC_PER_MSEC: f32 = 1_000.0;
@@ -26,6 +28,7 @@ pub(crate) struct Chain {
     delay: Delay,
     phase: Phase,
     eq: Equalizer,
+    crossover: Crossover,
     volume_db: f32,
     muted: bool
 }
@@ -36,10 +39,20 @@ impl Chain {
             gain: Gain::new(sample_rate, channels),
             delay: Delay::new(sample_rate, channels),
             phase: Phase::new(),
-            //crossover
+            crossover: Crossover::new(sample_rate, channels),
             eq: Equalizer::new(sample_rate, channels),
             volume_db: MAX_VOLUME_DB,
             muted: false
+        }
+    }
+
+    fn crossover_mode(state: &AmpState) -> CrossoverMode {
+        if state.channels.woofer {
+            CrossoverMode::LowPass
+        } else if state.woofer_exists {
+            CrossoverMode::HighPass
+        } else {
+            CrossoverMode::Bypass
         }
     }
 
@@ -54,6 +67,8 @@ impl Chain {
         self.delay.set_delay_ms(state.delay_usec as f32 / USEC_PER_MSEC);
         self.phase.set_phase_shift(state.phase);
         self.eq.set_gains_db(&state.eq_gains_db);
+        self.crossover.set_frequency_hz(f64::from(state.crossover_hz));
+        self.crossover.set_mode(Self::crossover_mode(state));
         self.volume_db = state.volume_db;
     }
 
@@ -67,6 +82,7 @@ impl Chain {
         
         self.delay.process(samples);
         self.eq.process(samples);
+        self.crossover.process(samples);
         self.gain.process(samples);
         self.phase.process(samples);
 
