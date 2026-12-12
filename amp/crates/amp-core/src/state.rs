@@ -178,11 +178,6 @@ impl AmpState {
     pub fn set_channels(&mut self, channels: Channels) {
         if self.channels != channels {
             self.channels = channels;
-            if self.channels.woofer {
-                self.woofer_exists = true;
-            }else{
-                self.woofer_exists = false;
-            }
             self.notify_listeners();
         }
     }
