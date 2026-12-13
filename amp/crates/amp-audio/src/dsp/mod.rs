@@ -5,7 +5,7 @@ mod eq;
 mod crossover;
 pub mod channels;
 
-use amp_core::state::{AmpState, MAX_VOLUME_DB};
+use amp_core::state::{AmpState, MAX_MASTER_VOLUME_PERCENT, MAX_VOLUME_DB};
 use gain::Gain;
 use delay::Delay;
 use phase::Phase;
@@ -30,6 +30,7 @@ pub(crate) struct Chain {
     eq: Equalizer,
     crossover: Crossover,
     volume_db: f32,
+    master_volume_percent: u8,
     muted: bool
 }
 
@@ -42,6 +43,7 @@ impl Chain {
             crossover: Crossover::new(sample_rate, channels),
             eq: Equalizer::new(sample_rate, channels),
             volume_db: MAX_VOLUME_DB,
+            master_volume_percent: MAX_MASTER_VOLUME_PERCENT,
             muted: false
         }
     }
@@ -70,6 +72,7 @@ impl Chain {
         self.crossover.set_frequency_hz(f64::from(state.crossover_hz));
         self.crossover.set_mode(Self::crossover_mode(state));
         self.volume_db = state.volume_db;
+        self.master_volume_percent = state.master_volume_percent;
     }
 
     pub(crate) fn process(&mut self, samples: &mut [f32]) {
@@ -86,7 +89,7 @@ impl Chain {
         self.gain.process(samples);
         self.phase.process(samples);
 
-        volume::apply_volume(samples, self.volume_db);
+        volume::apply_volume(samples, self.volume_db, self.master_volume_percent);
     }
 }
 

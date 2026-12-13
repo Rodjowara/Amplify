@@ -151,6 +151,16 @@ public class AmpConnection : IDisposable
         await _client.SetTrackAsync(request, null, Deadline, ct);
     }
 
+    public async Task SetMasterVolumeAsync(float volume, CancellationToken ct)
+    {
+        var request = new SetMasterVolumeRequest
+        {
+            MasterVolumePercent = (uint)MathF.Round(volume * 100)
+        };
+
+        await _client.SetMasterVolumeAsync(request, null, Deadline, ct);
+    }
+
     private string GetLocalIpAddress()
     {
         var address = NetworkInterface.GetAllNetworkInterfaces()

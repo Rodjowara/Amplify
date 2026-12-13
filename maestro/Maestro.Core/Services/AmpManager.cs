@@ -77,6 +77,15 @@ public class AmpManager : IAmpManager, IDisposable
         return Task.WhenAll(tasks);
     }
 
+    public Task SetVolumeAsync(float volume, CancellationToken ct = default)
+    {
+        var tasks = _connections.Values
+            .Where(connection => connection.IsConnected)
+            .Select(connection => connection.SetMasterVolumeAsync(volume, ct));
+
+        return Task.WhenAll(tasks);
+    }
+
     // TODO: test
     private void ValidateIpAddress(string ip)
     {

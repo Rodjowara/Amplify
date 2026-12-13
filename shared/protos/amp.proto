@@ -10,6 +10,7 @@ service AmpService {
 	rpc WatchState(WatchStateRequest) returns (stream WatchStateResponse);
 	rpc SetSettings(AmpSettings) returns (SetSettingsResponse);
 	rpc SetTrack(SetTrackRequest) returns (SetTrackResponse);
+	rpc SetMasterVolume(SetMasterVolumeRequest) returns (SetMasterVolumeResponse);
 }
 
 message TrackDto
@@ -51,3 +52,8 @@ message SetTrackRequest {
 	optional TrackDto track = 1;
 }
 message SetTrackResponse {}
+
+message SetMasterVolumeRequest {
+	uint32 master_volume_percent = 1;
+}
+message SetMasterVolumeResponse {}

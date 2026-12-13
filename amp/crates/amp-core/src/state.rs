@@ -23,6 +23,9 @@ pub const MAX_VOLUME_DB: f32 = 0.0;
 pub const MIN_VOLUME_DB: f32 = -60.0;
 const DEFAULT_VOLUME_DB: f32 = -30.0;
 
+pub const MAX_MASTER_VOLUME_PERCENT: u8 = 100;
+const DEFAULT_MASTER_VOLUME_PERCENT: u8 = MAX_MASTER_VOLUME_PERCENT;
+
 pub const MAX_GAIN_TENTHS_DB: i16 = 120;
 pub const MIN_GAIN_TENTHS_DB: i16 = -120;
 const DEFAULT_GAIN_TENTHS_DB: i16 = 0;
@@ -49,6 +52,7 @@ pub enum ChangeSource {
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_db: f32,
+    pub master_volume_percent: u8,
     pub gain_tenths_db: i16,
     pub eq_gains_db: [i8; EQ_BAND_COUNT],
     pub muted: bool,
@@ -110,6 +114,15 @@ pub fn check_eq_gain_db(gain_db: i32) -> Result<i8, String> {
 impl AmpState {
     pub fn set_volume_db(&mut self, volume_db: f32) -> Result<(), String> {
         self.volume_db = check_volume_db(volume_db)?;
+        self.notify_listeners();
+        Ok(())
+    }
+
+    pub fn set_master_volume_percent(&mut self, master_volume_percent: u32) -> Result<(), String> {
+        self.master_volume_percent = u8::try_from(master_volume_percent)
+            .ok()
+            .filter(|volume| *volume <= MAX_MASTER_VOLUME_PERCENT)
+            .ok_or_else(|| format!("master volume must be between 0 and {MAX_MASTER_VOLUME_PERCENT}"))?;
         self.notify_listeners();
         Ok(())
     }
@@ -210,7 +223,8 @@ impl AmpState {
 impl Default for AmpState {
     fn default() -> Self {
         Self { snapserver: None, 
-            volume_db: DEFAULT_VOLUME_DB, 
+            volume_db: DEFAULT_VOLUME_DB,
+            master_volume_percent: DEFAULT_MASTER_VOLUME_PERCENT,
             gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
             eq_gains_db: [DEFAULT_EQ_GAIN_DB; EQ_BAND_COUNT],
             phase: false, 
