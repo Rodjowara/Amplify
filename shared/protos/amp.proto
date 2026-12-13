@@ -39,6 +39,7 @@ message AmpSettings {
 	optional bool solo = 9;
 	optional float crossover_hz = 10;
 	map<uint32, sint32> eq_gains_db = 11;
+	optional bool woofer_exists = 12;
 }
 
 message WatchStateResponse {

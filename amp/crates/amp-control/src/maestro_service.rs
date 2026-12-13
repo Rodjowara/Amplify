@@ -182,5 +182,7 @@ fn settings_snapshot(state: &AmpState) -> AmpSettings {
         left: Some(state.channels.left),
         right: Some(state.channels.right),
         woofer: Some(state.channels.woofer),
+        // TODO: propagate
+        woofer_exists: None,
     }
 }
