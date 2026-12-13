@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_control::proto::amp::amp_service_client::AmpServiceClient;
-use amp_control::proto::amp::{AmpSettings, WatchStateRequest, WatchStateResponse};
-use amp_core::state::{MAX_VOLUME_DB, MIN_VOLUME_DB, SharedState, SnapserverAddress};
+use amp_control::proto::amp::{AmpSettings, SetTrackRequest, TrackDto, WatchStateRequest, WatchStateResponse};
+use amp_core::state::{MAX_VOLUME_DB, MIN_VOLUME_DB, SharedState, SnapserverAddress, Track};
 use common::*;
 use tonic::Streaming;
 use tonic::transport::Channel;
@@ -37,7 +37,6 @@ async fn watch_state(
     port: u32,
 ) -> Result<Streaming<WatchStateResponse>, tonic::Status> {
     client
-        // TODO: Maceo
         .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port, track: None })
         .await
         .map(|response| response.into_inner())
@@ -136,4 +135,43 @@ async fn failed_watch_clears_the_previous_stream() {
     assert_eq!(err.code(), tonic::Code::FailedPrecondition);
     assert!(fixture.state.read().unwrap().snapserver.is_none());
     assert!(fixture.slot.lock().unwrap().is_none());
+}
+
+#[tokio::test]
+async fn stores_the_track_sent_when_watching() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let track = TrackDto { title: "Song".into(), artist: "Artist".into(), art_url: String::new() };
+
+    fixture
+        .client
+        .watch_state(WatchStateRequest {
+            snapcast_host: "127.0.0.1".into(),
+            snapcast_port: snap_port as u32,
+            track: Some(track),
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(
+        fixture.state.read().unwrap().track,
+        Some(Track { title: "Song".into(), artist: "Artist".into(), art_url: String::new() })
+    );
+}
+
+#[tokio::test]
+async fn does_not_send_back_settings_after_a_new_track() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let mut stream = watch_state(&mut fixture.client, "127.0.0.1", snap_port as u32).await.unwrap();
+    next_volume(&mut stream).await;
+
+    fixture
+        .client
+        .set_track(SetTrackRequest { track: Some(TrackDto { title: "Song".into(), ..Default::default() }) })
+        .await
+        .unwrap();
+
+    assert!(tokio::time::timeout(NO_UPDATE_WAIT, stream.message()).await.is_err());
+    assert_eq!(fixture.state.read().unwrap().track.as_ref().unwrap().title, "Song");
 }
