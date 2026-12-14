@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_control::proto::amp::amp_service_client::AmpServiceClient;
-use amp_control::proto::amp::{AmpSettings, WatchStateRequest, WatchStateResponse};
-use amp_core::state::{MAX_VOLUME_DB, MIN_VOLUME_DB, SharedState, SnapserverAddress};
+use amp_control::proto::amp::{AmpSettings, SetTrackRequest, TrackDto, WatchStateRequest, WatchStateResponse};
+use amp_core::state::{MAX_VOLUME_DB, MIN_VOLUME_DB, SharedState, SnapserverAddress, Track};
 use common::*;
 use tonic::Streaming;
 use tonic::transport::Channel;
@@ -37,7 +37,7 @@ async fn watch_state(
     port: u32,
 ) -> Result<Streaming<WatchStateResponse>, tonic::Status> {
     client
-        .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port })
+        .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port, track: None })
         .await
         .map(|response| response.into_inner())
 }
@@ -51,6 +51,18 @@ async fn next_volume(stream: &mut Streaming<WatchStateResponse>) -> f32 {
         .settings
         .and_then(|settings| settings.volume_db)
         .expect("volume missing")
+}
+
+async fn wait_until_stopped(fixture: &Fixture) {
+    tokio::time::timeout(UPDATE_TIMEOUT, async {
+        while fixture.state.read().unwrap().maestro_connected {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("still connected");
+    assert!(fixture.state.read().unwrap().snapserver.is_none());
+    assert!(fixture.slot.lock().unwrap().is_none());
 }
 
 #[tokio::test]
@@ -84,13 +96,7 @@ async fn connects_and_sends_current_volume_and_then_changes() {
     assert_eq!(next_volume(&mut stream).await, MAX_VOLUME_DB);
 
     drop(stream);
-    tokio::time::timeout(UPDATE_TIMEOUT, async {
-        while fixture.state.read().unwrap().maestro_connected {
-            tokio::task::yield_now().await;
-        }
-    })
-    .await
-    .expect("still connected");
+    wait_until_stopped(&fixture).await;
 }
 
 #[tokio::test]
@@ -118,10 +124,17 @@ async fn new_watch_replaces_the_old_stream() {
     let first = start_test_snapserver().await;
     let second = start_test_snapserver().await;
 
-    watch_state(&mut fixture.client, "127.0.0.1", first as u32).await.unwrap();
-    watch_state(&mut fixture.client, "127.0.0.1", second as u32).await.unwrap();
+    let old_stream = watch_state(&mut fixture.client, "127.0.0.1", first as u32).await.unwrap();
+    let new_stream = watch_state(&mut fixture.client, "127.0.0.1", second as u32).await.unwrap();
 
+    drop(old_stream);
+    tokio::time::sleep(NO_UPDATE_WAIT).await;
     assert_eq!(fixture.state.read().unwrap().snapserver.as_ref().unwrap().port, second);
+    assert!(fixture.state.read().unwrap().maestro_connected);
+    assert!(fixture.slot.lock().unwrap().is_some());
+
+    drop(new_stream);
+    wait_until_stopped(&fixture).await;
 }
 
 #[tokio::test]
@@ -129,10 +142,52 @@ async fn failed_watch_clears_the_previous_stream() {
     let mut fixture = start_amp().await;
     let good = start_test_snapserver().await;
 
-    watch_state(&mut fixture.client, "127.0.0.1", good as u32).await.unwrap();
+    let old_stream = watch_state(&mut fixture.client, "127.0.0.1", good as u32).await.unwrap();
     let err = watch_state(&mut fixture.client, "127.0.0.1", free_port() as u32).await.unwrap_err();
 
     assert_eq!(err.code(), tonic::Code::FailedPrecondition);
     assert!(fixture.state.read().unwrap().snapserver.is_none());
     assert!(fixture.slot.lock().unwrap().is_none());
+
+    drop(old_stream);
+    wait_until_stopped(&fixture).await;
+}
+
+#[tokio::test]
+async fn stores_the_track_sent_when_watching() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let track = TrackDto { title: "Song".into(), artist: "Artist".into(), art_url: String::new() };
+
+    fixture
+        .client
+        .watch_state(WatchStateRequest {
+            snapcast_host: "127.0.0.1".into(),
+            snapcast_port: snap_port as u32,
+            track: Some(track),
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(
+        fixture.state.read().unwrap().track,
+        Some(Track { title: "Song".into(), artist: "Artist".into(), art_url: String::new() })
+    );
+}
+
+#[tokio::test]
+async fn does_not_send_back_settings_after_a_new_track() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let mut stream = watch_state(&mut fixture.client, "127.0.0.1", snap_port as u32).await.unwrap();
+    next_volume(&mut stream).await;
+
+    fixture
+        .client
+        .set_track(SetTrackRequest { track: Some(TrackDto { title: "Song".into(), ..Default::default() }) })
+        .await
+        .unwrap();
+
+    assert!(tokio::time::timeout(NO_UPDATE_WAIT, stream.message()).await.is_err());
+    assert_eq!(fixture.state.read().unwrap().track.as_ref().unwrap().title, "Song");
 }

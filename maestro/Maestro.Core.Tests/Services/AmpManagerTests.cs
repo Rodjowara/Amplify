@@ -1,11 +1,13 @@
 using Maestro.Core.Errors;
+using Maestro.Core.Interfaces;
 using Maestro.Core.Services;
+using Moq;
 
 namespace Maestro.Core.Tests.Services;
 
 public class AmpManagerTests
 {
-    private readonly AmpManager _manager = new();
+    private readonly AmpManager _manager = new(Mock.Of<IPlaybackManager>(), new ErrorReporter());
     private readonly List<AmpConnection> _added = [];
 
     public AmpManagerTests() => _manager.Added += _added.Add;

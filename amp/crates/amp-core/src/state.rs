@@ -19,9 +19,19 @@ impl Default for Channels {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Track {
+    pub title: String,
+    pub artist: String,
+    pub art_url: String,
+}
+
 pub const MAX_VOLUME_DB: f32 = 0.0;
 pub const MIN_VOLUME_DB: f32 = -60.0;
 const DEFAULT_VOLUME_DB: f32 = -30.0;
+
+pub const MAX_MASTER_VOLUME_PERCENT: u8 = 100;
+const DEFAULT_MASTER_VOLUME_PERCENT: u8 = MAX_MASTER_VOLUME_PERCENT;
 
 pub const MAX_GAIN_TENTHS_DB: i16 = 120;
 pub const MIN_GAIN_TENTHS_DB: i16 = -120;
@@ -49,15 +59,19 @@ pub enum ChangeSource {
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
     pub volume_db: f32,
+    pub master_volume_percent: u8,
     pub gain_tenths_db: i16,
     pub eq_gains_db: [i8; EQ_BAND_COUNT],
     pub muted: bool,
     pub solo: bool,
     pub channels: Channels,
+    pub track: Option<Track>,
     pub maestro_connected: bool,
     pub delay_usec: u32,
     pub phase: bool,
     pub crossover_hz: f32,
+    pub solo_exists: bool,
+    pub woofer_exists: bool,
     pub change_listeners: Vec<Box<dyn Fn(ChangeSource) + Send + Sync>>,
     updating: bool,
     changed_while_updating: bool,
@@ -112,6 +126,15 @@ impl AmpState {
         Ok(())
     }
 
+    pub fn set_master_volume_percent(&mut self, master_volume_percent: u32) -> Result<(), String> {
+        self.master_volume_percent = u8::try_from(master_volume_percent)
+            .ok()
+            .filter(|volume| *volume <= MAX_MASTER_VOLUME_PERCENT)
+            .ok_or_else(|| format!("master volume must be between 0 and {MAX_MASTER_VOLUME_PERCENT}"))?;
+        self.notify_listeners();
+        Ok(())
+    }
+
     pub fn set_gain_tenths_db(&mut self, gain_tenths_db: i32) -> Result<(), String> {
         self.gain_tenths_db = check_gain_tenths_db(gain_tenths_db)?;
         self.notify_listeners();
@@ -159,6 +182,13 @@ impl AmpState {
         self.solo
     }
 
+    pub fn set_woofer_exists(&mut self, woofer_exists: bool) {
+        if self.woofer_exists != woofer_exists {
+            self.woofer_exists = woofer_exists;
+            self.notify_listeners();
+        }
+    }
+
     pub fn set_maestro_connected(&mut self, connected: bool) {
         if self.maestro_connected != connected {
             self.maestro_connected = connected;
@@ -176,6 +206,13 @@ impl AmpState {
     pub fn set_channels(&mut self, channels: Channels) {
         if self.channels != channels {
             self.channels = channels;
+            self.notify_listeners();
+        }
+    }
+
+    pub fn set_track(&mut self, track: Option<Track>) {
+        if self.track != track {
+            self.track = track;
             self.notify_listeners();
         }
     }
@@ -208,14 +245,18 @@ impl AmpState {
 impl Default for AmpState {
     fn default() -> Self {
         Self { snapserver: None, 
-            volume_db: DEFAULT_VOLUME_DB, 
+            volume_db: DEFAULT_VOLUME_DB,
+            master_volume_percent: DEFAULT_MASTER_VOLUME_PERCENT,
             gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
             eq_gains_db: [DEFAULT_EQ_GAIN_DB; EQ_BAND_COUNT],
             phase: false, 
             muted: false,
             crossover_hz: DEFAULT_CROSSOVER_HZ,
             solo: false,
-            channels: Channels::default(), maestro_connected: false, 
+            solo_exists: false,
+            woofer_exists: false,
+            channels: Channels::default(), maestro_connected: false,
+            track: None,
             delay_usec: DEFAULT_DELAY_USEC, 
             change_listeners: Vec::new(),
             updating: false,
