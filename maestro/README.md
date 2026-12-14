@@ -27,12 +27,23 @@ alias maestro-run='DYLD_FRAMEWORK_PATH=$QtDir/lib dotnet run --project Maestro.D
 
 Then run `maestro-run` from `maestro/`.
 
+## Windows setup
+
+Qt Bridge for C# includes Qt on Windows, so there's no separate Qt install.
+
+```
+winget install Microsoft.DotNet.SDK.9
+winget install Microsoft.VisualStudio.2022.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+```
+
+Then run `dotnet run --project Maestro.Desktop` from `maestro/`. Allow access on private networks when Windows Firewall asks, otherwise the amps can't receive audio.
+
 ## Local file playback
 
-Needs **ffmpeg** on the PATH (`brew install ffmpeg` / `winget install ffmpeg` / `apt install ffmpeg`) and Docker running with snapserver.
+Needs **ffmpeg** on the PATH (`brew install ffmpeg` / `winget install ffmpeg` / `apt install ffmpeg`).
 
 1. Start Maestro, paste the path of an audio file into the text field and press **Play**.
-2. Connect a client: `snapclient -h 127.0.0.1` (macOS/Linux) or `docker/snapclient-rs.exe` / Snap.Net (Windows).
+2. Connect a client: `snapclient -h 127.0.0.1` (macOS/Linux) or Snap.Net (Windows).
 
 Expect ~1 s delay (snapclient buffer).
 
