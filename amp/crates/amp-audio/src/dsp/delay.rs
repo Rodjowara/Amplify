@@ -182,22 +182,24 @@ mod tests {
     }
 
     #[test]
-    fn changing_delay_does_not_clear_existing_audio() {
+    fn changing_delay_fades_out_the_old_delay_and_settles_on_the_new_one() {
+        const OLD_DELAY_FRAMES: usize = 10;
+        const NEW_DELAY_FRAMES: usize = 5;
+        let mut impulse = vec![0.0; SETTLE_FRAMES];
+        impulse[0] = 1.0;
         let mut delay = make_delay();
-        delay.set_delay_ms(10.0);
+        delay.set_delay_ms(OLD_DELAY_FRAMES as f32);
+        settle(&mut delay, CHANNELS);
 
-        let mut first_block = vec![0.0; 4];
-        first_block[0] = 1.0;
-        delay.process(&mut first_block);
+        delay.set_delay_ms(NEW_DELAY_FRAMES as f32);
+        let mut during_change = impulse.clone();
+        delay.process(&mut during_change);
+        let mut after_change = impulse.clone();
+        delay.process(&mut after_change);
 
-        delay.set_delay_ms(5.0);
-
-        let mut second_block = vec![0.0; 20];
-        delay.process(&mut second_block);
-
-        assert!(
-            second_block.iter().any(|sample| sample.abs() > TOLERANCE),
-            "expected buffered audio to remain audible after changing delay"
-        );
+        assert!((during_change[OLD_DELAY_FRAMES] - 0.5).abs() < TOLERANCE);
+        assert!((during_change[NEW_DELAY_FRAMES] - 0.25).abs() < TOLERANCE);
+        assert!(after_change[OLD_DELAY_FRAMES].abs() < TOLERANCE);
+        assert!((after_change[NEW_DELAY_FRAMES] - 1.0).abs() < TOLERANCE);
     }
 }

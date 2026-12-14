@@ -126,7 +126,7 @@ public class AmpConnection : IDisposable
         var request = new AmpSettings();
 
         if (setting.VolumeDb is { } volumeDb) request.VolumeDb = volumeDb;
-        if (setting.GainDb is { } gainDb) request.GainTenthsDb = (int)(gainDb) * 10;
+        if (setting.GainDb is { } gainDb) request.GainTenthsDb = (int)MathF.Round(gainDb * 10);
         if (setting.DelayMs is { } delayMs) request.DelayUsec = (uint)(delayMs * 1000);
         if (setting.Phase is { } phase) request.Phase = phase;
         if (setting.Muted is { } muted) request.Muted = muted;

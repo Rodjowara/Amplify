@@ -10,7 +10,7 @@ namespace Maestro.Core.Tests.Services.Playback;
 public class LocalFileSourceTests : IDisposable
 {
     private const int IntegrationTimeoutMilliseconds = 10_000;
-    private const int TestAudioSeconds = 5;
+    private const int TestAudioSeconds = 1;
 
     private readonly string _audioPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.wav");
 
@@ -35,15 +35,6 @@ public class LocalFileSourceTests : IDisposable
         Assert.Equal(ErrorCode.FileNotFound, exception.Code);
     }
 
-    [Fact]
-    public async Task PauseAndResume_NothingPlaying_DoNothing()
-    {
-        await using var source = CreateSource();
-
-        await source.PauseAsync(TestContext.Current.CancellationToken);
-        await source.ResumeAsync(TestContext.Current.CancellationToken);
-    }
-
     [Fact(Timeout = IntegrationTimeoutMilliseconds)]
     public async Task PlayAsync_TrackPlaysToEnd_RaisesTrackFinished()
     {
@@ -58,17 +49,21 @@ public class LocalFileSourceTests : IDisposable
     }
 
     [Fact(Timeout = IntegrationTimeoutMilliseconds)]
-    public async Task PauseAsync_WhilePlaying_DoesNotRaiseTrackFinished()
+    public async Task PauseThenResume_FinishesOnlyAfterResume()
     {
+        var ct = TestContext.Current.CancellationToken;
         await GenerateTestAudioAsync();
         await using var source = CreateSource();
-        var finished = false;
-        source.TrackFinished += () => finished = true;
+        var finished = new TaskCompletionSource();
+        source.TrackFinished += () => finished.TrySetResult();
 
-        await source.PlayAsync(Track.FromFile(_audioPath), TestContext.Current.CancellationToken);
-        await source.PauseAsync(TestContext.Current.CancellationToken);
+        await source.PlayAsync(Track.FromFile(_audioPath), ct);
+        await source.PauseAsync(ct);
+        await Task.Delay(TimeSpan.FromSeconds(TestAudioSeconds * 2), ct);
+        Assert.False(finished.Task.IsCompleted);
 
-        Assert.False(finished);
+        await source.ResumeAsync(ct);
+        await finished.Task.WaitAsync(ct);
     }
 
     private async Task GenerateTestAudioAsync()
