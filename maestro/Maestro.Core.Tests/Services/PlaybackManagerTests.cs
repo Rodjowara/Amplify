@@ -119,6 +119,54 @@ public class PlaybackManagerTests
         Assert.False(_playing);
     }
 
+    [Fact]
+    public async Task NextAsync_PlaysNextTrack()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+
+        await _manager.NextAsync();
+
+        VerifyPlayed(_second);
+        Assert.True(_playing);
+    }
+
+    [Fact]
+    public async Task NextAsync_OnLastTrack_StopsPlayback()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_second);
+
+        await _manager.NextAsync();
+
+        _source.Verify(source => source.PauseAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(_playing);
+    }
+
+    [Fact]
+    public async Task PreviousAsync_PlaysPreviousTrack()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_second);
+
+        await _manager.PreviousAsync();
+
+        VerifyPlayed(_first);
+        Assert.True(_playing);
+    }
+
+    [Fact]
+    public async Task PreviousAsync_OnFirstTrack_RestartsIt()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+
+        await _manager.PreviousAsync();
+
+        _source.Verify(source => source.PlayAsync(_first, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        Assert.True(_playing);
+    }
+
     private async Task AddTracksAsync()
     {
         await _tracks.AddAsync(_first);
