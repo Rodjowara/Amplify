@@ -19,6 +19,13 @@ impl Default for Channels {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Track {
+    pub title: String,
+    pub artist: String,
+    pub art_url: String,
+}
+
 pub const MAX_VOLUME_DB: f32 = 0.0;
 pub const MIN_VOLUME_DB: f32 = -60.0;
 const DEFAULT_VOLUME_DB: f32 = -30.0;
@@ -58,6 +65,7 @@ pub struct AmpState {
     pub muted: bool,
     pub solo: bool,
     pub channels: Channels,
+    pub track: Option<Track>,
     pub maestro_connected: bool,
     pub delay_usec: u32,
     pub phase: bool,
@@ -195,6 +203,13 @@ impl AmpState {
         }
     }
 
+    pub fn set_track(&mut self, track: Option<Track>) {
+        if self.track != track {
+            self.track = track;
+            self.notify_listeners();
+        }
+    }
+
     pub fn update<T>(&mut self, source: ChangeSource, apply: impl FnOnce(&mut Self) -> T) -> T {
         self.updating = true;
         let result = apply(self);
@@ -233,7 +248,8 @@ impl Default for AmpState {
             solo: false,
             solo_exists: false,
             woofer_exists: false,
-            channels: Channels::default(), maestro_connected: false, 
+            channels: Channels::default(), maestro_connected: false,
+            track: None,
             delay_usec: DEFAULT_DELAY_USEC, 
             change_listeners: Vec::new(),
             updating: false,

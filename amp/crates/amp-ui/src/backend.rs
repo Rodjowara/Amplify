@@ -1,4 +1,4 @@
-use amp_core::state::{Channels, SharedState};
+use amp_core::state::{Channels, SharedState, Track};
 use qtbridge::{QmlObject, qobject};
 use std::cell::RefCell;
 use std::net::UdpSocket;
@@ -49,6 +49,10 @@ impl AmpBackend {
         update(&mut channels);
         state.set_channels(channels);
     }
+
+    fn track_field(&self, field: impl FnOnce(&Track) -> String) -> String {
+        self.state.read().expect("state lock poisoned").track.as_ref().map(field).unwrap_or_default()
+    }
 }
 
 #[qobject(NoQmlElement)]
@@ -65,6 +69,9 @@ impl AmpBackend {
     qproperty!("leftChannel", Read = left_channel, Write = set_left_channel, Notify = state_changed);
     qproperty!("rightChannel", Read = right_channel, Write = set_right_channel, Notify = state_changed);
     qproperty!("wooferChannel", Read = woofer_channel, Write = set_woofer_channel, Notify = state_changed);
+    qproperty!("trackTitle", Read = track_title, Notify = state_changed);
+    qproperty!("trackArtist", Read = track_artist, Notify = state_changed);
+    qproperty!("trackArtUrl", Read = track_art_url, Notify = state_changed);
 
     fn volume_db(&self) -> f32 {
         self.state.read().expect("state lock poisoned").volume_db
@@ -177,6 +184,18 @@ impl AmpBackend {
 
     fn set_woofer_channel(&mut self, woofer: bool) {
         self.update_channels(|channels| channels.woofer = woofer);
+    }
+
+    fn track_title(&self) -> String {
+        self.track_field(|track| track.title.clone())
+    }
+
+    fn track_artist(&self) -> String {
+        self.track_field(|track| track.artist.clone())
+    }
+
+    fn track_art_url(&self) -> String {
+        self.track_field(|track| track.art_url.clone())
     }
 
     #[qsignal]
