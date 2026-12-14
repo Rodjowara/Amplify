@@ -25,8 +25,9 @@ services.AddSingleton<SnapcastServer>();
 services.AddHostedService(provider => provider.GetRequiredService<SnapcastServer>());
 
 services.AddSingleton<SpotifyConnection>();
-services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
+//services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
 //services.AddSingleton<ITrackSearch, DummyTrackSearch>();
+services.AddSingleton<ITrackSearch, LocalFileSearch>();
 
 using var host = builder.Build();
 MaestroServices.ServiceProvider = host.Services;

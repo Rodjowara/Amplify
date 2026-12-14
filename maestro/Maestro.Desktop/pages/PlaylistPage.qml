@@ -74,6 +74,7 @@ Item {
                 title: item.title
                 artist: item.artist
                 duration: item.duration
+                artSource: item.artUrl
                 leading: IconImage {
                     source: Icons.drag
                     color: Theme.colors.textSubtle

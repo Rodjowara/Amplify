@@ -1,5 +1,6 @@
 ﻿import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Controls.impl
 import QtQuick.Layouts
 import Amplify
 import components
@@ -107,6 +108,31 @@ ApplicationWindow {
             onPreviousClicked: playback.previous()
             onNextClicked: playback.next()
             onVolumeChangeRequested: value => playback.setVolume(value)
+        }
+    }
+
+    DropArea {
+        id: libraryDrop
+        anchors.fill: parent
+        keys: ["text/uri-list"]
+        onDropped: drop => {
+            for (const url of drop.urls)
+                searchModel.addToLibrary(url.toString())
+            drop.accept(Qt.CopyAction)
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            visible: libraryDrop.containsDrag
+            color: Theme.colors.dropOverlay
+
+            IconImage {
+                anchors.centerIn: parent
+                source: Icons.folderOpen
+                color: Theme.colors.text
+                sourceSize.width: Theme.size.largeIcon
+                sourceSize.height: Theme.size.largeIcon
+            }
         }
     }
 

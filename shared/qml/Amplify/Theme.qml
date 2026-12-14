@@ -19,6 +19,7 @@ QtObject {
         readonly property color online: "#41cd52"
         readonly property color offline: "#5a5a5a"
         readonly property color error: "#c62828"
+        readonly property color dropOverlay: "#e61a1a1a"
     }
 
     readonly property QtObject fontSize: QtObject {
@@ -44,6 +45,7 @@ QtObject {
         readonly property int controlHeight: 48
         readonly property int compactControlHeight: 40
         readonly property int icon: 20
+        readonly property int largeIcon: 96
         readonly property int statusDot: 10
         readonly property int sliderTrack: 4
         readonly property int sliderHandle: 14

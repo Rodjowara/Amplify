@@ -80,6 +80,21 @@ public class SearchViewModel : BaseViewModel, INotifyPropertyChanged, IDisposabl
         }
     }
 
+    public void AddToLibrary(string fileUrl) => _ = AddToLibraryAsync(fileUrl);
+
+    private async Task AddToLibraryAsync(string fileUrl)
+    {
+        try
+        {
+            await LocalFileSearch.AddFileAsync(new Uri(fileUrl).LocalPath);
+            await SearchAsync(_query);
+        }
+        catch (Exception exception)
+        {
+            _errors.Report(exception);
+        }
+    }
+
     public void Search(string query) => _ = SearchAsync(query);
 
     private async Task SearchAsync(string query)
