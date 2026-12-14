@@ -29,23 +29,11 @@ public class AmpConnection : IDisposable
     private static DateTime Deadline => DateTime.UtcNow.Add(TimeSpan.FromSeconds(3));
 
     public Amp Amp { get; }
-    private bool _isConnected;
-    public bool IsConnected
-    {
-        get => _isConnected;
-        private set { if (_isConnected == value) return; _isConnected = value; if (value) Connected?.Invoke(); }
-    }
-
-    private bool _isWoofer;
-    public bool IsWoofer
-    {
-        get => _isWoofer;
-        private set { if (_isWoofer == value) return; _isWoofer = value; WooferChanged?.Invoke(); }
-    }
+    public bool IsConnected { get; private set; }
+    public bool IsWoofer { get; private set; }
 
     public event Action<AmpState>? StateChanged;
-    internal event Action? Connected;
-    internal event Action? WooferChanged;
+    internal event Action? StatusChanged;
 
     internal AmpConnection(Amp amp, AmpConnectionOptions options)
     {
@@ -100,8 +88,7 @@ public class AmpConnection : IDisposable
                 using var call = _client.WatchState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
-                    IsWoofer = response.Settings.Woofer;
-                    IsConnected = true;
+                    SetStatus(true, response.Settings.Woofer);
 
                     var state = new AmpState
                     {
@@ -128,8 +115,7 @@ public class AmpConnection : IDisposable
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (MaestroException) { }
 
-            IsConnected = false;
-            IsWoofer = false;
+            SetStatus(false, false);
             StateChanged?.Invoke(new AmpState { IsOnline = false });
 
             try { await Task.Delay(TimeSpan.FromMilliseconds(500), ct); }
@@ -157,7 +143,16 @@ public class AmpConnection : IDisposable
 
         await _client.SetSettingsAsync(request, null, Deadline, ct);
 
-        if (setting.Woofer is { } isWoofer) IsWoofer = isWoofer;
+        if (setting.Woofer is { } isWoofer) SetStatus(IsConnected, isWoofer);
+    }
+
+    private void SetStatus(bool isConnected, bool isWoofer)
+    {
+        if (IsConnected == isConnected && IsWoofer == isWoofer) return;
+
+        IsConnected = isConnected;
+        IsWoofer = isWoofer;
+        StatusChanged?.Invoke();
     }
 
     public async Task SetTrackAsync(Track? track, CancellationToken ct)
