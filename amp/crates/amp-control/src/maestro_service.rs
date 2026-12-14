@@ -2,12 +2,12 @@ use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_audio::snapcast::SnapcastConnection;
-use amp_core::state::{AmpState, ChangeSource, Channels, SharedState, SnapserverAddress, check_crossover_hz, check_delay_usec, check_eq_band, check_eq_gain_db, check_gain_tenths_db, check_volume_db};
+use amp_core::state::{AmpState, ChangeSource, Channels, SharedState, SnapserverAddress, Track, check_crossover_hz, check_delay_usec, check_eq_band, check_eq_gain_db, check_gain_tenths_db, check_volume_db};
 use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, SetSettingsResponse, SetTrackRequest, SetTrackResponse, WatchStateRequest,WatchStateResponse};
+use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, SetSettingsResponse, SetTrackRequest, SetTrackResponse, TrackDto, WatchStateRequest,WatchStateResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const MONITOR_BUFFER_SIZE: usize = 1;
@@ -77,6 +77,12 @@ impl AmpService for MaestroService {
             host: req.snapcast_host,
             port,
         });
+
+        let track = req.track.map(track_from_dto);
+        self.state
+            .write()
+            .expect("state lock poisoned")
+            .update(ChangeSource::Maestro, |state| state.set_track(track));
 
         println!("Connection successful!");
 
@@ -162,9 +168,13 @@ impl AmpService for MaestroService {
 
     async fn set_track(
         &self,
-        _request: Request<SetTrackRequest>,
+        request: Request<SetTrackRequest>,
     ) -> Result<Response<SetTrackResponse>, Status> {
-        // TODO: Maceo
+        let track = request.into_inner().track.map(track_from_dto);
+        self.state
+            .write()
+            .expect("state lock poisoned")
+            .update(ChangeSource::Maestro, |state| state.set_track(track));
         Ok(Response::new(SetTrackResponse {}))
     }
 }
@@ -183,4 +193,8 @@ fn settings_snapshot(state: &AmpState) -> AmpSettings {
         right: Some(state.channels.right),
         woofer: Some(state.channels.woofer),
     }
+}
+
+fn track_from_dto(track: TrackDto) -> Track {
+    Track { title: track.title, artist: track.artist, art_url: track.art_url }
 }
