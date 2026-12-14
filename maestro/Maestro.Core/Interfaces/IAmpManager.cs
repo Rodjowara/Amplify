@@ -9,4 +9,5 @@ public interface IAmpManager
 
     Task AddAsync(string name, string ip);
     Task RemoveAsync(Guid id);
+    Task SetVolumeAsync(float volume, CancellationToken ct = default);
 }

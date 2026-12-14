@@ -2,6 +2,7 @@ using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
 using Maestro.Desktop.Models;
+using Maestro.Desktop.Utils;
 using Qt.Quick;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -15,9 +16,13 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
 
     private readonly IPlaybackManager _playback = GetRequiredService<IPlaybackManager>();
     private readonly ErrorReporter _errors = GetRequiredService<ErrorReporter>();
+    private readonly IAmpManager _ampManager = GetRequiredService<IAmpManager>();
+    private readonly Throttle _volumeThrottle;
 
     public PlaybackViewModel()
     {
+        _volumeThrottle = new Throttle(() => _ampManager.SetVolumeAsync(_volume));
+
         _playback.TrackChanged += OnTrackChanged;
         _playback.PlayingChanged += OnPlayingChanged;
     }
@@ -53,6 +58,14 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
             _playing = value;
             OnPropertyChanged();
         }
+    }
+
+    private float _volume;
+
+    public void SetVolume(float volume)
+    {
+        _volume = volume;
+        _volumeThrottle.Execute();
     }
 
     public void PlayTrack(TrackItem item) => _errors.Run(() => _playback.PlayAsync(item.Track));

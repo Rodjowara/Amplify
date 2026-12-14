@@ -8,7 +8,7 @@ use tokio::sync::{Mutex, mpsc, watch};
 use tonic::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 
-use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, SetSettingsResponse, SetTrackRequest, SetTrackResponse, TrackDto, WatchStateRequest,WatchStateResponse};
+use crate::proto::amp::{amp_service_server::AmpService, AmpSettings, SetMasterVolumeRequest, SetMasterVolumeResponse, SetSettingsResponse, SetTrackRequest, SetTrackResponse, TrackDto, WatchStateRequest, WatchStateResponse};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(2);
 const MONITOR_BUFFER_SIZE: usize = 1;
@@ -192,6 +192,20 @@ impl AmpService for MaestroService {
             .expect("state lock poisoned")
             .update(ChangeSource::Maestro, |state| state.set_track(track));
         Ok(Response::new(SetTrackResponse {}))
+    }
+
+    async fn set_master_volume(
+        &self,
+        request: Request<SetMasterVolumeRequest>,
+    ) -> Result<Response<SetMasterVolumeResponse>, Status> {
+        let master_volume_percent = request.into_inner().master_volume_percent;
+        self.state
+            .write()
+            .expect("state lock poisoned")
+            .update(ChangeSource::Maestro, |state| {
+                state.set_master_volume_percent(master_volume_percent).map_err(Status::invalid_argument)
+            })?;
+        Ok(Response::new(SetMasterVolumeResponse {}))
     }
 }
 
