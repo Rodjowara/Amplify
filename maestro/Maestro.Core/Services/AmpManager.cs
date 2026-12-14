@@ -11,6 +11,7 @@ public class AmpManager : IAmpManager, IDisposable
     private readonly IPlaybackManager _playback;
     private readonly ErrorReporter _errors;
     private readonly Dictionary<Guid, AmpConnection> _connections = new();
+
     public event Action<AmpConnection>? Added;
     public event Action<AmpConnection>? Removed;
 
@@ -36,7 +37,6 @@ public class AmpManager : IAmpManager, IDisposable
 
     private void OnTrackChanged(Track? track) => _errors.Run(() => SetTrackAsync(track));
 
-
     public Task AddAsync(string name, string ip)
     {
         ValidateIpAddress(ip);
@@ -50,6 +50,7 @@ public class AmpManager : IAmpManager, IDisposable
         });
 
         _connections.Add(connection.Amp.Id, connection);
+        connection.StatusChanged += () => _errors.Run(SyncWooferExistsAsync);
 
         Added?.Invoke(connection);
 
@@ -58,14 +59,26 @@ public class AmpManager : IAmpManager, IDisposable
         return Task.CompletedTask;
     }
 
-    public Task RemoveAsync(Guid id)
+    public async Task RemoveAsync(Guid id)
     {
-        if (!_connections.Remove(id, out var connection)) return Task.CompletedTask;
+        if (!_connections.Remove(id, out var connection)) return;
 
         connection.Dispose();
 
         Removed?.Invoke(connection);
-        return Task.CompletedTask;
+
+        await SyncWooferExistsAsync();
+    }
+
+    private Task SyncWooferExistsAsync()
+    {
+        var wooferExists = _connections.Values.Any(x => x.IsConnected && x.IsWoofer);
+
+        var tasks = _connections.Values
+            .Where(x => x.IsConnected)
+            .Select(x => x.SetSettingsAsync(new AmpTuning { WooferExists = wooferExists }));
+
+        return Task.WhenAll(tasks);
     }
 
     private Task SetTrackAsync(Track? track, CancellationToken ct = default)

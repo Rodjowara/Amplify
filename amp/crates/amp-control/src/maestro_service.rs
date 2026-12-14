@@ -170,6 +170,9 @@ impl AmpService for MaestroService {
             if let Some(solo) = settings.solo {
                 state.set_solo(solo);
             }
+            if let Some(woofer_exists) = settings.woofer_exists {
+                state.set_woofer_exists(woofer_exists);
+            }
             let channels = state.channels;
             state.set_channels(Channels {
                 left: settings.left.unwrap_or(channels.left),
@@ -222,6 +225,7 @@ fn settings_snapshot(state: &AmpState) -> AmpSettings {
         left: Some(state.channels.left),
         right: Some(state.channels.right),
         woofer: Some(state.channels.woofer),
+        woofer_exists: Some(state.woofer_exists),
     }
 }
 

@@ -6,7 +6,6 @@ using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Mappers;
 using Maestro.Core.Models;
-using System.Data.SqlTypes;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -31,7 +30,10 @@ public class AmpConnection : IDisposable
 
     public Amp Amp { get; }
     public bool IsConnected { get; private set; }
+    public bool IsWoofer { get; private set; }
+
     public event Action<AmpState>? StateChanged;
+    internal event Action? StatusChanged;
 
     internal AmpConnection(Amp amp, AmpConnectionOptions options)
     {
@@ -67,6 +69,7 @@ public class AmpConnection : IDisposable
         _channel.Dispose();
     }
 
+    // TODO: add IPlaybackManager to constructor
     internal async Task WatchStateAsync(IPlaybackManager playback)
     {
         var ct = _cancellation.Token;
@@ -75,7 +78,6 @@ public class AmpConnection : IDisposable
         {
             try
             {
-                // TODO: IOptions?
                 var request = new WatchStateRequest
                 {
                     SnapcastHost = GetLocalIpAddress(),
@@ -86,7 +88,7 @@ public class AmpConnection : IDisposable
                 using var call = _client.WatchState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
-                    IsConnected = true;
+                    SetStatus(true, response.Settings.Woofer);
 
                     var state = new AmpState
                     {
@@ -113,7 +115,7 @@ public class AmpConnection : IDisposable
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (MaestroException) { }
 
-            IsConnected = false;
+            SetStatus(false, false);
             StateChanged?.Invoke(new AmpState { IsOnline = false });
 
             try { await Task.Delay(TimeSpan.FromMilliseconds(500), ct); }
@@ -133,12 +135,24 @@ public class AmpConnection : IDisposable
         if (setting.Left is { } left) request.Left = left;
         if (setting.Right is { } right) request.Right = right;
         if (setting.Woofer is { } woofer) request.Woofer = woofer;
+        if (setting.WooferExists is { } wooferExists) request.WooferExists = wooferExists;
         if (setting.Solo is { } solo) request.Solo = solo;
         if (setting.CrossoverHz is { } crossoverHz) request.CrossoverHz = crossoverHz;
 
         request.EqGainsDb.Add(setting.EqGainsDb);
 
         await _client.SetSettingsAsync(request, null, Deadline, ct);
+
+        if (setting.Woofer is { } isWoofer) SetStatus(IsConnected, isWoofer);
+    }
+
+    private void SetStatus(bool isConnected, bool isWoofer)
+    {
+        if (IsConnected == isConnected && IsWoofer == isWoofer) return;
+
+        IsConnected = isConnected;
+        IsWoofer = isWoofer;
+        StatusChanged?.Invoke();
     }
 
     public async Task SetTrackAsync(Track? track, CancellationToken ct)

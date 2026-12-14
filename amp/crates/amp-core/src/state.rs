@@ -182,6 +182,13 @@ impl AmpState {
         self.solo
     }
 
+    pub fn set_woofer_exists(&mut self, woofer_exists: bool) {
+        if self.woofer_exists != woofer_exists {
+            self.woofer_exists = woofer_exists;
+            self.notify_listeners();
+        }
+    }
+
     pub fn set_maestro_connected(&mut self, connected: bool) {
         if self.maestro_connected != connected {
             self.maestro_connected = connected;

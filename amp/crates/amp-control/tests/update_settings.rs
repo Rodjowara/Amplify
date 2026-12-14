@@ -30,6 +30,7 @@ async fn applies_only_the_fields_that_are_set() {
         .set_settings(AmpSettings {
             volume_db: Some(MAX_VOLUME_DB),
             woofer: Some(true),
+            woofer_exists: Some(true),
             eq_gains_db: [(1, i32::from(MAX_EQ_GAIN_DB))].into(),
             ..Default::default()
         })
@@ -41,6 +42,7 @@ async fn applies_only_the_fields_that_are_set() {
     assert_eq!(updated.eq_gains_db[0], 0);
     assert_eq!(updated.eq_gains_db[1], MAX_EQ_GAIN_DB);
     assert_eq!(updated.channels, Channels { woofer: true, ..Channels::default() });
+    assert!(updated.woofer_exists);
     assert_eq!(updated.gain_tenths_db, initial_gain);
 }
 
