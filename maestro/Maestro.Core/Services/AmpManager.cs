@@ -39,6 +39,7 @@ public class AmpManager : IAmpManager, IDisposable
 
     public Task AddAsync(string name, string ip)
     {
+        ValidateName(name);
         ValidateIpAddress(ip);
 
         var amp = new Amp(name, ip);
@@ -99,7 +100,19 @@ public class AmpManager : IAmpManager, IDisposable
         return Task.WhenAll(tasks);
     }
 
-    // TODO: test
+    private void ValidateName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new MaestroException(ErrorCode.AMP_EmptyName);
+        }
+
+        if (_connections.Values.Any(x => string.Equals(x.Amp.Name, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new MaestroException(ErrorCode.AMP_NameTaken, new { name });
+        }
+    }
+
     private void ValidateIpAddress(string ip)
     {
         if (!IPAddress.TryParse(ip, out var address)

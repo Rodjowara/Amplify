@@ -6,6 +6,8 @@ public enum ErrorCode
 
     AMP_InvalidAddress,
     AMP_AlreadyAdded,
+    AMP_EmptyName,
+    AMP_NameTaken,
     AMP_Unexpected,
     AMP_Unreachable,
     AMP_Timeout,
