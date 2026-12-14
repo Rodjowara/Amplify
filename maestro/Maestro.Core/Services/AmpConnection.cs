@@ -29,7 +29,13 @@ public class AmpConnection : IDisposable
     private static DateTime Deadline => DateTime.UtcNow.Add(TimeSpan.FromSeconds(3));
 
     public Amp Amp { get; }
-    public bool IsConnected { get; private set; }
+    private bool _isConnected;
+    public bool IsConnected
+    {
+        get => _isConnected;
+        private set { if (_isConnected == value) return; _isConnected = value; if (value) Connected?.Invoke(); }
+    }
+
     private bool _isWoofer;
     public bool IsWoofer
     {
@@ -38,6 +44,7 @@ public class AmpConnection : IDisposable
     }
 
     public event Action<AmpState>? StateChanged;
+    internal event Action? Connected;
     internal event Action? WooferChanged;
 
     internal AmpConnection(Amp amp, AmpConnectionOptions options)
@@ -75,7 +82,6 @@ public class AmpConnection : IDisposable
     }
 
     // TODO: add IPlaybackManager to constructor
-    // TODO: send woofer exists if any
     internal async Task WatchStateAsync(IPlaybackManager playback)
     {
         var ct = _cancellation.Token;
@@ -94,8 +100,8 @@ public class AmpConnection : IDisposable
                 using var call = _client.WatchState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
-                    IsConnected = true;
                     IsWoofer = response.Settings.Woofer;
+                    IsConnected = true;
 
                     var state = new AmpState
                     {
@@ -150,6 +156,8 @@ public class AmpConnection : IDisposable
         request.EqGainsDb.Add(setting.EqGainsDb);
 
         await _client.SetSettingsAsync(request, null, Deadline, ct);
+
+        if (setting.Woofer is { } isWoofer) IsWoofer = isWoofer;
     }
 
     public async Task SetTrackAsync(Track? track, CancellationToken ct)

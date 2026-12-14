@@ -50,6 +50,7 @@ public class AmpManager : IAmpManager, IDisposable
         });
 
         _connections.Add(connection.Amp.Id, connection);
+        connection.Connected += () => _errors.Run(SyncWooferExistsAsync);
         connection.WooferChanged += () => _errors.Run(SyncWooferExistsAsync);
 
         Added?.Invoke(connection);
