@@ -8,18 +8,41 @@ Item {
 
     required property var backend
 
-    ColumnLayout {
+    RowLayout {
         anchors.centerIn: parent
         spacing: Theme.spacing.large
 
-        AmplifyTrackInfo {
-            title: root.backend.trackTitle
-            artist: root.backend.trackArtist
-            artSource: root.backend.trackArtUrl
-            artSize: Theme.size.controlHeight * 3
-            titleSize: Theme.fontSize.title
-            artistSize: Theme.fontSize.large
-            Layout.maximumWidth: root.width - 2 * Theme.spacing.large
+        ColumnLayout {
+            spacing: Theme.spacing.small
+            Layout.maximumWidth: root.width / 2
+
+            Text {
+                text: qsTr("NOW PLAYING")
+                color: Theme.colors.textMuted
+                font.pixelSize: Theme.fontSize.normal
+            }
+
+            AmplifyTrackInfo {
+                title: root.backend.trackTitle
+                artist: root.backend.trackArtist
+                artSource: root.backend.trackArtUrl
+                artSize: Theme.size.controlHeight * 2
+                titleSize: Theme.fontSize.large
+                artistSize: Theme.fontSize.normal
+                Layout.fillWidth: true
+            }
+
+            Text {
+                text: qsTr("Playback is controlled from Maestro")
+                color: Theme.colors.textSubtle
+                font.pixelSize: Theme.fontSize.small
+            }
+        }
+
+        Rectangle {
+            implicitWidth: 1
+            color: Theme.colors.border
+            Layout.fillHeight: true
         }
 
         GridLayout {
