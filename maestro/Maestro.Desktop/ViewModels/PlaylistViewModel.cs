@@ -1,6 +1,7 @@
 using Maestro.Core.Errors;
 using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
+using Maestro.Core.Services.Playback;
 using Maestro.Desktop.Models;
 using Qt.Quick;
 using System.Collections.ObjectModel;
@@ -43,7 +44,12 @@ public class PlaylistViewModel : BaseViewModel, IDisposable
         }
     }
 
-    public void AddFile(string path) => _errors.Run(() => _trackManager.AddAsync(Track.FromFile(path.Trim())));
+    public void AddFile(string path) => _errors.Run(async () =>
+    {
+        var track = Track.FromFile(path.Trim());
+        var duration = await LocalFileSource.ReadDurationAsync(track.Location.LocalPath);
+        await _trackManager.AddAsync(track with { Duration = duration });
+    });
 
     public void Remove(TrackItem track) => _ = RemoveAsync(track);
 
