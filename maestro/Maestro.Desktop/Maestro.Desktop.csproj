@@ -37,6 +37,7 @@
     <Compile Include="ViewModels\ErrorViewModel.cs" />
     <Compile Include="ViewModels\PlaybackViewModel.cs" />
     <Compile Include="ViewModels\SidebarViewModel.cs" />
+    <Compile Include="ViewModels\SettingsViewModel.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="QtSynchronizationContext.cs" />
     <Compile Include="ViewModels\BaseViewModel.cs" />
