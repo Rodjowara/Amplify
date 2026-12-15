@@ -11,10 +11,15 @@ ItemDelegate {
     property string ip: ""
     property bool online: false
     property bool selected: false
+    property bool compact: false
 
     implicitHeight: Theme.size.controlHeight
     verticalPadding: 0
+    horizontalPadding: compact ? (width - contentItem.implicitWidth) / 2 : padding
     focusPolicy: Qt.NoFocus
+
+    ToolTip.visible: compact && hovered
+    ToolTip.text: name
 
     background: Rectangle {
         radius: Theme.radius.small
@@ -24,13 +29,22 @@ ItemDelegate {
     }
 
     contentItem: RowLayout {
-        spacing: Theme.spacing.normal
+        spacing: control.compact ? Theme.spacing.small : Theme.spacing.normal
 
         AmplifyStatusDot {
             online: control.online
         }
 
+        Label {
+            visible: control.compact
+            text: control.name.charAt(0).toUpperCase()
+            color: control.selected ? Theme.colors.primary : Theme.colors.text
+            font.pixelSize: Theme.fontSize.normal
+            font.bold: true
+        }
+
         ColumnLayout {
+            visible: !control.compact
             spacing: 0
             Layout.fillWidth: true
 
