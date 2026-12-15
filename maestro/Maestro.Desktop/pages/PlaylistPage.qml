@@ -58,7 +58,34 @@ Item {
             Layout.fillWidth: true
         }
 
+        Item {
+            visible: trackList.count === 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: Theme.spacing.small
+
+                Label {
+                    text: qsTr("Your playlist is empty")
+                    color: Theme.colors.text
+                    font.pixelSize: Theme.fontSize.large
+                    Layout.alignment: Qt.AlignHCenter
+                }
+
+                Label {
+                    text: qsTr("Search for a song above to add it.")
+                    color: Theme.colors.textSubtle
+                    font.pixelSize: Theme.fontSize.normal
+                    Layout.alignment: Qt.AlignHCenter
+                }
+            }
+        }
+
         ListView {
+            id: trackList
+            visible: count > 0
             clip: true
             Layout.fillWidth: true
             Layout.fillHeight: true
