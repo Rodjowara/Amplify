@@ -39,8 +39,9 @@ public class AmpManager : IAmpManager, IDisposable
 
     public Task AddAsync(string name, string ip)
     {
-        ValidateName(name);
-        ValidateIpAddress(ip);
+        var amps = _connections.Values.Select(x => x.Amp).ToList();
+        ValidateName(name, amps);
+        ValidateIpAddress(ip, amps);
 
         var amp = new Amp(name, ip);
 
@@ -100,20 +101,20 @@ public class AmpManager : IAmpManager, IDisposable
         return Task.WhenAll(tasks);
     }
 
-    private void ValidateName(string name)
+    internal static void ValidateName(string name, IEnumerable<Amp> amps)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
             throw new MaestroException(ErrorCode.AMP_EmptyName);
         }
 
-        if (_connections.Values.Any(x => string.Equals(x.Amp.Name, name, StringComparison.OrdinalIgnoreCase)))
+        if (amps.Any(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
         {
             throw new MaestroException(ErrorCode.AMP_NameTaken, new { name });
         }
     }
 
-    private void ValidateIpAddress(string ip)
+    internal static void ValidateIpAddress(string ip, IEnumerable<Amp> amps)
     {
         if (!IPAddress.TryParse(ip, out var address)
             || address.AddressFamily != AddressFamily.InterNetwork
@@ -122,7 +123,7 @@ public class AmpManager : IAmpManager, IDisposable
             throw new MaestroException(ErrorCode.AMP_InvalidAddress, new { address = ip });
         }
 
-        if (_connections.Values.Any(x => x.Amp.Ip == ip))
+        if (amps.Any(x => x.Ip == ip))
         {
             throw new MaestroException(ErrorCode.AMP_AlreadyAdded, new { address = ip });
         }
