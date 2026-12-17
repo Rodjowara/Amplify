@@ -2,11 +2,13 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Amplify
+import components
 
 Item {
     id: root
 
     required property var spotify
+    required property var settings
 
     ColumnLayout {
         anchors.centerIn: parent
@@ -58,6 +60,21 @@ Item {
             text: root.spotify.isConnected ? qsTr("Connected as %1").arg(root.spotify.displayName) : qsTr("Not connected")
             color: root.spotify.isConnected ? Theme.colors.online : Theme.colors.textSubtle
             font.pixelSize: Theme.fontSize.normal
+        }
+
+        Label {
+            text: qsTr("Music folder")
+            color: Theme.colors.textSubtle
+            font.pixelSize: Theme.fontSize.small
+            font.capitalization: Font.AllUppercase
+            Layout.topMargin: Theme.spacing.large
+        }
+
+        SelectFolderField {
+            folderPath: root.settings.musicFolder
+            dialogTitle: qsTr("Choose music folder")
+            onFolderSelected: folderUrl => root.settings.setMusicFolder(folderUrl)
+            Layout.fillWidth: true
         }
     }
 }

@@ -56,6 +56,10 @@ ApplicationWindow {
         id: playlist
     }
 
+    SettingsViewModel {
+        id: settings
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -82,7 +86,10 @@ ApplicationWindow {
                     playlist: playlist
                     playback: playback
                 }
-                SettingsPage { spotify: spotify }
+                SettingsPage {
+                    spotify: spotify
+                    settings: settings
+                }
                 Loader {
                     active: !!nav.selectedAmp
                     sourceComponent: AmpPage {
