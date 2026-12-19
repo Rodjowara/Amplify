@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
 	<QtExportAs>metadata</QtExportAs>
@@ -65,6 +65,7 @@
   <ItemGroup>
     <Qml Include="$(AmplifySharedQmlDir)*.qml" IsAmplifyShared="true" />
     <None Include="$(AmplifySharedQmlDir)icons\*.svg" Link="Amplify\icons\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Application\i18n\*.qm" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
