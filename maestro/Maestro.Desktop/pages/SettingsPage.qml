@@ -31,7 +31,17 @@ Item {
         }
 
         ComboBox {
-            model: ["English", "Italian", "Swedish", "Croatian"]
+            readonly property var languages: [
+                { label: "English", code: "" },
+                { label: "Italian", code: "it" },
+                { label: "Swedish", code: "sv" },
+                { label: "Croatian", code: "hr" }
+            ]
+            model: languages
+            textRole: "label"
+            valueRole: "code"
+            currentIndex: Math.max(0, languages.findIndex(language => language.code === Qt.uiLanguage))
+            onActivated: Qt.uiLanguage = currentValue
             Layout.fillWidth: true
             palette.light: Theme.colors.primary
             palette.midlight: Theme.colors.primary
