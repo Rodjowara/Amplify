@@ -122,7 +122,10 @@ impl AmpService for MaestroService {
             }
             let mut state = state.write().expect("state lock poisoned");
             state.snapserver = None;
-            state.set_maestro_connected(false);
+            state.update(ChangeSource::Maestro, |state| {
+                state.set_maestro_connected(false);
+                state.set_track(None);
+            });
         });
 
         Ok(Response::new(ReceiverStream::new(receiver)))
