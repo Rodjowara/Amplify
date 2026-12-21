@@ -22,7 +22,13 @@ Rectangle {
             font.bold: true
         }
 
-        Item { Layout.fillWidth: true }
+        Text {
+            text: root.backend.ampName
+            color: Theme.colors.textSubtle
+            font.pixelSize: Theme.fontSize.normal
+            elide: Text.ElideRight
+            Layout.fillWidth: true
+        }
 
         Text {
             text: Greeter.message !== "" ? Greeter.message : qsTr("No network")
