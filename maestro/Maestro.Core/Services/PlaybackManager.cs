@@ -8,7 +8,29 @@ public class PlaybackManager : IPlaybackManager
 {
     private readonly IPlaybackSource _source;
     private readonly ErrorReporter _errors;
-    private readonly List<Track> _queue = [];
+    private readonly List<Track> _playlist = [];
+    private List<Track>? _shuffled;
+
+    private List<Track> PlayOrder => _shuffled ?? _playlist;
+
+    public bool Shuffle
+    {
+        get => _shuffled is not null;
+        set
+        {
+            if (!value)
+            {
+                _shuffled = null;
+                return;
+            }
+
+            var current = _playlist.Find(track => track.Id == Current?.Id);
+            var others = _playlist.Where(track => track.Id != current?.Id).OrderBy(_ => Random.Shared.Next());
+            _shuffled = current is null ? [.. others] : [current, .. others];
+        }
+    }
+
+    public RepeatMode Repeat { get; set; }
 
     public event Action<Track?>? TrackChanged;
     public event Action<bool>? PlayingChanged;
@@ -44,9 +66,9 @@ public class PlaybackManager : IPlaybackManager
         _source = source;
         _errors = errors;
 
-        tracks.TrackAdded += _queue.Add;
+        tracks.TrackAdded += OnTrackAdded;
         tracks.TrackRemoved += OnTrackRemoved;
-        _source.TrackFinished += () => _errors.Run(() => PlayNextAsync(NextTrack));
+        _source.TrackFinished += OnTrackFinished;
     }
 
     public async Task PlayAsync(Track track)
@@ -68,8 +90,8 @@ public class PlaybackManager : IPlaybackManager
             return;
         }
 
-        if (_queue.Count > 0)
-            await PlayAsync(_queue[0]);
+        if (PlayOrder.Count > 0)
+            await PlayAsync(PlayOrder[0]);
     }
 
     public async Task PauseAsync()
@@ -93,21 +115,45 @@ public class PlaybackManager : IPlaybackManager
             await PlayAsync(PreviousTrack ?? Current);
     }
 
+    private void OnTrackFinished()
+    {
+        var next = Repeat == RepeatMode.One ? Current : NextTrack;
+        _errors.Run(() => PlayNextAsync(next));
+    }
+
+    private void OnTrackAdded(Track track)
+    {
+        _playlist.Add(track);
+        _shuffled?.Add(track);
+    }
+
     private void OnTrackRemoved(Track track)
     {
         var wasCurrent = track.Id == Current?.Id;
-        var next = wasCurrent ? NextTrack : null;
-        _queue.RemoveAll(queued => queued.Id == track.Id);
+        var next = wasCurrent && NextTrack?.Id != track.Id ? NextTrack : null;
+        _playlist.RemoveAll(entry => entry.Id == track.Id);
+        _shuffled?.RemoveAll(entry => entry.Id == track.Id);
 
         if (wasCurrent)
             _errors.Run(() => PlayNextAsync(next));
     }
 
-    private int CurrentIndex => _queue.FindIndex(queued => queued.Id == Current?.Id);
+    private int CurrentIndex => PlayOrder.FindIndex(track => track.Id == Current?.Id);
 
-    private Track? NextTrack => CurrentIndex < 0 ? null : _queue.ElementAtOrDefault(CurrentIndex + 1);
+    private Track? NextTrack
+    {
+        get
+        {
+            if (CurrentIndex < 0)
+                return null;
+            var nextIndex = CurrentIndex + 1;
+            if (Repeat == RepeatMode.All)
+                nextIndex %= PlayOrder.Count;
+            return PlayOrder.ElementAtOrDefault(nextIndex);
+        }
+    }
 
-    private Track? PreviousTrack => _queue.ElementAtOrDefault(CurrentIndex - 1);
+    private Track? PreviousTrack => PlayOrder.ElementAtOrDefault(CurrentIndex - 1);
 
     private async Task PlayNextAsync(Track? next)
     {
