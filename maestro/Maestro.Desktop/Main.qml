@@ -104,7 +104,7 @@ ApplicationWindow {
             }
         }
 
-        // TODO: shuffle/repeat and seek need backend support (playlist).
+        // TODO: repeat and seek need backend support (playlist).
         PlaybackDock {
             id: dock
             title: playback.trackTitle
@@ -114,6 +114,7 @@ ApplicationWindow {
             onPreviousClicked: playback.previous()
             onNextClicked: playback.next()
             onVolumeChangeRequested: value => playback.setVolume(value)
+            onShuffleToggled: on => playback.setShuffle(on)
         }
     }
 

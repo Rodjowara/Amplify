@@ -76,6 +76,8 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
 
     public void Previous() => _errors.Run(_playback.PreviousAsync);
 
+    public void SetShuffle(bool on) => _playback.Shuffle = on;
+
     private void OnTrackChanged(Track? track) => TrackTitle = track?.Title ?? "";
 
     private void OnPlayingChanged(bool playing) => Playing = playing;
