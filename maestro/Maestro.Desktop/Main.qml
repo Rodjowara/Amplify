@@ -104,10 +104,11 @@ ApplicationWindow {
             }
         }
 
-        // TODO: repeat and seek need backend support (playlist).
         PlaybackDock {
             id: dock
             title: playback.trackTitle
+            repeat: playback.repeat
+            repeatOne: playback.repeatOne
             playing: playback.playing
             Layout.fillWidth: true
             onPlayPauseClicked: playback.togglePlaying()
@@ -115,6 +116,7 @@ ApplicationWindow {
             onNextClicked: playback.next()
             onVolumeChangeRequested: value => playback.setVolume(value)
             onShuffleToggled: on => playback.setShuffle(on)
+            onRepeatClicked: playback.cycleRepeat()
         }
     }
 

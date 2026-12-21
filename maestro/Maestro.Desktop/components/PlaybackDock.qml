@@ -14,6 +14,7 @@ Rectangle {
     property bool playing: false
     property bool shuffle: false
     property bool repeat: false
+    property bool repeatOne: false
     property real position: 0     // seconds
     property real duration: 0     // seconds
     property real volume: 1       // 0.0 - 1.0
@@ -22,7 +23,7 @@ Rectangle {
     signal previousClicked()
     signal nextClicked()
     signal shuffleToggled(bool on)
-    signal repeatToggled(bool on)
+    signal repeatClicked()
     signal seekRequested(real seconds)
     signal volumeChangeRequested(real value)
 
@@ -142,14 +143,13 @@ Rectangle {
                 AmplifyButton {
                     variant: AmplifyButton.Variant.Ghost
                     display: AbstractButton.IconOnly
-                    checkable: true
                     checked: root.repeat
                     text: qsTr("Repeat")
-                    icon.source: Icons.repeat
+                    icon.source: root.repeatOne ? Icons.repeatOnce : Icons.repeat
                     implicitWidth: Theme.size.compactControlHeight
                     implicitHeight: Theme.size.compactControlHeight
                     radius: Theme.radius.round
-                    onToggled: root.repeatToggled(checked)
+                    onClicked: root.repeatClicked()
                 }
             }
 

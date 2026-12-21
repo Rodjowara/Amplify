@@ -78,6 +78,22 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
 
     public void SetShuffle(bool on) => _playback.Shuffle = on;
 
+    public bool Repeat => _playback.Repeat != RepeatMode.Off;
+
+    public bool RepeatOne => _playback.Repeat == RepeatMode.One;
+
+    public void CycleRepeat()
+    {
+        _playback.Repeat = _playback.Repeat switch
+        {
+            RepeatMode.Off => RepeatMode.All,
+            RepeatMode.All => RepeatMode.One,
+            _ => RepeatMode.Off,
+        };
+        OnPropertyChanged(nameof(Repeat));
+        OnPropertyChanged(nameof(RepeatOne));
+    }
+
     private void OnTrackChanged(Track? track) => TrackTitle = track?.Title ?? "";
 
     private void OnPlayingChanged(bool playing) => Playing = playing;
