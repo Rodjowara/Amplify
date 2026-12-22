@@ -26,6 +26,8 @@ public class PlaybackManager : IPlaybackManager
         }
     }
 
+    public TimeSpan Position => _source.Position;
+
     private bool _playing;
     private bool Playing
     {
@@ -92,6 +94,8 @@ public class PlaybackManager : IPlaybackManager
         if (Current is not null)
             await PlayAsync(PreviousTrack ?? Current);
     }
+
+    public Task SeekAsync(TimeSpan position) => _source.SeekAsync(position);
 
     private void OnTrackRemoved(Track track)
     {
