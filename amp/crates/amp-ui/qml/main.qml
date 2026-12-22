@@ -21,49 +21,79 @@ Window {
 
     readonly property bool portraitDisplay: height > width
     readonly property int portraitRotation: 270
+    readonly property int sleepDelayMsec: 10000
+    property bool sleeping: false
 
     Component { id: nowPlayingPage; NowPlayingPage { backend: window.backend } }
     Component { id: channelPage; ChannelPage { backend: window.backend } }
     Component { id: levelsPage; LevelsPage { backend: window.backend } }
     Component { id: equalizerPage; EqualizerPage { backend: window.backend } }
 
-    RowLayout {
+    Timer {
+        interval: window.sleepDelayMsec
+        running: !window.sleeping && !touch.active
+        onTriggered: window.sleeping = true
+    }
+
+    Item {
         anchors.centerIn: parent
         width: window.portraitDisplay ? window.height : window.width
         height: window.portraitDisplay ? window.width : window.height
         rotation: window.portraitDisplay ? window.portraitRotation : 0
-        spacing: 0
 
-        Sidebar {
-            id: sidebar
-            pages: window.pages
-            Layout.fillHeight: true
-        }
-
-        ColumnLayout {
+        RowLayout {
+            anchors.fill: parent
+            visible: !window.sleeping
             spacing: 0
-            Layout.fillWidth: true
-            Layout.fillHeight: true
 
-            TopBar {
-                backend: window.backend
-                Layout.fillWidth: true
+            Sidebar {
+                id: sidebar
+                pages: window.pages
+                Layout.fillHeight: true
             }
 
-            StackLayout {
-                currentIndex: sidebar.currentIndex
+            ColumnLayout {
+                spacing: 0
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                Repeater {
-                    model: window.pages
+                TopBar {
+                    backend: window.backend
+                    onSleepRequested: window.sleeping = true
+                    Layout.fillWidth: true
+                }
 
-                    Loader {
-                        required property var modelData
-                        sourceComponent: modelData.page
+                StackLayout {
+                    currentIndex: sidebar.currentIndex
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    Repeater {
+                        model: window.pages
+
+                        Loader {
+                            required property var modelData
+                            sourceComponent: modelData.page
+                        }
                     }
                 }
             }
+        }
+
+        SleepPanel {
+            anchors.fill: parent
+            visible: window.sleeping
+            backend: window.backend
+            onWakeRequested: {
+                sidebar.currentIndex = 0
+                window.sleeping = false
+            }
+        }
+
+        Item {
+            anchors.fill: parent
+
+            PointHandler { id: touch }
         }
     }
 }
