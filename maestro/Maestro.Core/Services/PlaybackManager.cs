@@ -48,6 +48,8 @@ public class PlaybackManager : IPlaybackManager
         }
     }
 
+    public TimeSpan Position => _source.Position;
+
     private bool _playing;
     private bool Playing
     {
@@ -126,6 +128,7 @@ public class PlaybackManager : IPlaybackManager
         _playlist.Add(track);
         _shuffled?.Add(track);
     }
+    public Task SeekAsync(TimeSpan position) => _source.SeekAsync(position);
 
     private void OnTrackRemoved(Track track)
     {

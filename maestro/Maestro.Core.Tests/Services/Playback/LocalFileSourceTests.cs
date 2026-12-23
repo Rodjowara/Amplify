@@ -66,6 +66,35 @@ public class LocalFileSourceTests : IDisposable
         await finished.Task.WaitAsync(ct);
     }
 
+    [Fact(Timeout = IntegrationTimeoutMilliseconds)]
+    public async Task SeekWhilePaused_StaysPausedAtNewPosition()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await GenerateTestAudioAsync();
+        await using var source = CreateSource();
+        var finished = new TaskCompletionSource();
+        source.TrackFinished += () => finished.TrySetResult();
+        var target = TimeSpan.FromSeconds(TestAudioSeconds / 2.0);
+
+        await source.PlayAsync(Track.FromFile(_audioPath), ct);
+        await source.PauseAsync(ct);
+        await source.SeekAsync(target, ct);
+        await Task.Delay(TimeSpan.FromSeconds(TestAudioSeconds * 2), ct);
+
+        Assert.False(finished.Task.IsCompleted);
+        Assert.Equal(target, source.Position);
+    }
+
+    [Fact(Timeout = IntegrationTimeoutMilliseconds)]
+    public async Task ReadDurationAsync_AudioFile_ReturnsItsLength()
+    {
+        await GenerateTestAudioAsync();
+
+        var duration = await LocalFileSource.ReadDurationAsync(_audioPath, TestContext.Current.CancellationToken);
+
+        Assert.Equal(TestAudioSeconds, duration.TotalSeconds, precision: 1);
+    }
+
     private async Task GenerateTestAudioAsync()
     {
         var info = new ProcessStartInfo("ffmpeg");

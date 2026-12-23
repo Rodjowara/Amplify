@@ -10,10 +10,12 @@ public interface IPlaybackManager
     Track? Current { get; }
     bool Shuffle { get; set; }
     RepeatMode Repeat { get; set; }
+    TimeSpan Position { get; }
 
     Task PlayAsync();
     Task PlayAsync(Track track);
     Task PauseAsync();
     Task NextAsync();
     Task PreviousAsync();
+    Task SeekAsync(TimeSpan position);
 }

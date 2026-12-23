@@ -50,10 +50,9 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
         {
             if (_playback is null)
                 return;
-            var played = _sinceStart.Elapsed - TimeSpan.FromMilliseconds(stream.BufferMilliseconds);
-            if (played > TimeSpan.Zero)
-                _startOffset += played;
+            var position = Position;
             await StopCoreAsync();
+            _startOffset = position;
         }
         finally
         {
@@ -69,6 +68,34 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
             if (_track is null || _playback is not null)
                 return;
             StartCore(_track);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public TimeSpan Position
+    {
+        get
+        {
+            if (_playback is null)
+                return _startOffset;
+            var played = _sinceStart.Elapsed - TimeSpan.FromMilliseconds(stream.BufferMilliseconds);
+            return played > TimeSpan.Zero ? _startOffset + played : _startOffset;
+        }
+    }
+
+    public async Task SeekAsync(TimeSpan position, CancellationToken ct = default)
+    {
+        await _lock.WaitAsync(ct);
+        try
+        {
+            var wasPlaying = _playback is not null;
+            await StopCoreAsync();
+            _startOffset = position;
+            if (wasPlaying && _track is not null)
+                StartCore(_track);
         }
         finally
         {
@@ -99,8 +126,8 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
     {
         var ffmpeg = StartFfmpeg(track.Location.LocalPath, _startOffset);
 
-        _playback = new CancellationTokenSource();
         _sinceStart.Restart();
+        _playback = new CancellationTokenSource();
         // Runs in the background until the track ends or is replaced/stopped.
         _pump = PumpAsync(ffmpeg, _playback.Token);
     }
@@ -116,15 +143,20 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
         server.Flush();
     }
 
+    /// <summary>Reads the length of an audio file with ffprobe. Returns zero if ffprobe can't tell.</summary>
+    public static async Task<TimeSpan> ReadDurationAsync(string path, CancellationToken ct = default)
+    {
+        using var ffprobe = StartProcess("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path]);
+        var output = await ffprobe.StandardOutput.ReadToEndAsync(ct);
+        await ffprobe.WaitForExitAsync(ct);
+        return double.TryParse(output, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
+            ? TimeSpan.FromSeconds(seconds)
+            : TimeSpan.Zero;
+    }
+
     /// <summary>Starts ffmpeg so that it writes the decoded file, from <paramref name="startOffset"/> on, to stdout as raw PCM in the stream's format.</summary>
     private Process StartFfmpeg(string path, TimeSpan startOffset)
     {
-        var info = new ProcessStartInfo("ffmpeg")
-        {
-            RedirectStandardOutput = true,
-            CreateNoWindow = true,
-        };
-
         // -re: read at real-time speed, so the whole file isn't pushed into the socket at once.
         // -ss before -i: seek in the input, so resuming doesn't decode everything before the offset.
         // -vn: ignore video streams (e.g. album art embedded in mp3/m4a).
@@ -139,12 +171,22 @@ public sealed class LocalFileSource(SnapcastOptions stream, SnapcastServer serve
             "-ac", stream.Channels.ToString(),
             "pipe:1",
         ];
+        return StartProcess("ffmpeg", args);
+    }
+
+    private static Process StartProcess(string fileName, string[] args)
+    {
+        var info = new ProcessStartInfo(fileName)
+        {
+            RedirectStandardOutput = true,
+            CreateNoWindow = true,
+        };
         foreach (var arg in args)
             info.ArgumentList.Add(arg);
 
         try
         {
-            return Process.Start(info) ?? throw new InvalidOperationException("Could not start ffmpeg.");
+            return Process.Start(info) ?? throw new InvalidOperationException($"Could not start {fileName}.");
         }
         catch (Win32Exception ex)
         {

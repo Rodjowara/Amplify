@@ -110,13 +110,23 @@ ApplicationWindow {
             repeat: playback.repeat
             repeatOne: playback.repeatOne
             playing: playback.playing
+            position: playback.position
+            duration: playback.duration
             Layout.fillWidth: true
             onPlayPauseClicked: playback.togglePlaying()
             onPreviousClicked: playback.previous()
             onNextClicked: playback.next()
+            onSeekRequested: seconds => playback.seek(seconds)
             onVolumeChangeRequested: value => playback.setVolume(value)
             onShuffleToggled: on => playback.setShuffle(on)
             onRepeatClicked: playback.cycleRepeat()
+        }
+
+        Timer {
+            interval: 500
+            repeat: true
+            running: playback.playing && !dock.seeking
+            onTriggered: playback.updatePosition()
         }
     }
 

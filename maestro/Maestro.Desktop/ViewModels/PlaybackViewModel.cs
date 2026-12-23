@@ -60,6 +60,32 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
         }
     }
 
+    private double _duration;
+    public double Duration
+    {
+        get => _duration;
+        private set
+        {
+            if (_duration == value)
+                return;
+            _duration = value;
+            OnPropertyChanged();
+        }
+    }
+
+    private double _position;
+    public double Position
+    {
+        get => _position;
+        private set
+        {
+            if (_position == value)
+                return;
+            _position = value;
+            OnPropertyChanged();
+        }
+    }
+
     private float _volume;
 
     public void SetVolume(float volume)
@@ -94,9 +120,26 @@ public class PlaybackViewModel : BaseViewModel, INotifyPropertyChanged, IDisposa
         OnPropertyChanged(nameof(RepeatOne));
     }
 
-    private void OnTrackChanged(Track? track) => TrackTitle = track?.Title ?? "";
+    public void UpdatePosition() => Position = _playback.Position.TotalSeconds;
 
-    private void OnPlayingChanged(bool playing) => Playing = playing;
+    public void Seek(double seconds) => _errors.Run(async () =>
+    {
+        await _playback.SeekAsync(TimeSpan.FromSeconds(seconds));
+        UpdatePosition();
+    });
+
+    private void OnTrackChanged(Track? track)
+    {
+        TrackTitle = track?.Title ?? "";
+        Duration = track?.Duration.TotalSeconds ?? 0;
+        Position = 0;
+    }
+
+    private void OnPlayingChanged(bool playing)
+    {
+        Playing = playing;
+        UpdatePosition();
+    }
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
