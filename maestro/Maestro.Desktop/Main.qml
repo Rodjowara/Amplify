@@ -60,6 +60,10 @@ ApplicationWindow {
         id: settings
     }
 
+    ImportViewModel {
+        id: importer
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
@@ -124,6 +128,15 @@ ApplicationWindow {
             repeat: true
             running: playback.playing && !dock.seeking
             onTriggered: playback.updatePosition()
+        }
+    }
+
+    FileDropArea {
+        anchors.fill: parent
+        onDropped: drop => {
+            for (const url of drop.urls)
+                importer.importFile(url.toString())
+            drop.accept(Qt.CopyAction)
         }
     }
 
