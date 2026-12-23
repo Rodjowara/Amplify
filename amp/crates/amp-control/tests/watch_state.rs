@@ -191,3 +191,25 @@ async fn does_not_send_back_settings_after_a_new_track() {
     assert!(tokio::time::timeout(NO_UPDATE_WAIT, stream.message()).await.is_err());
     assert_eq!(fixture.state.read().unwrap().track.as_ref().unwrap().title, "Song");
 }
+
+#[tokio::test]
+async fn clears_the_track_when_watch_ends() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let stream = fixture
+        .client
+        .watch_state(WatchStateRequest {
+            snapcast_host: "127.0.0.1".into(),
+            snapcast_port: snap_port as u32,
+            track: Some(TrackDto { title: "Song".into(), artist: "Artist".into(), art_url: String::new() }),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+
+    assert!(fixture.state.read().unwrap().track.is_some());
+
+    drop(stream);
+    wait_until_stopped(&fixture).await;
+    assert!(fixture.state.read().unwrap().track.is_none());
+}

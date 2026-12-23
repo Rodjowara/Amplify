@@ -28,6 +28,7 @@ Rectangle {
 
     // Below this width the volume slider turns into a button with a popup.
     readonly property bool compact: width < 760
+    readonly property alias seeking: seek.pressed
 
     implicitHeight: 96
     color: Theme.colors.surface
@@ -70,7 +71,7 @@ Rectangle {
                 value: root.position
                 enabled: root.duration > 0
                 Layout.fillWidth: true
-                onMoved: root.seekRequested(value)
+                onPressedChanged: if (!pressed) root.seekRequested(value)
             }
 
             Label {

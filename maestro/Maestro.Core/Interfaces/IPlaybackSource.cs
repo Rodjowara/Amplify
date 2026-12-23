@@ -22,4 +22,8 @@ public interface IPlaybackSource
 
     /// <summary>Continues a paused track where it was paused. Does nothing if nothing is paused.</summary>
     Task ResumeAsync(CancellationToken ct = default);
+ 
+    TimeSpan Position { get; }
+
+    Task SeekAsync(TimeSpan position, CancellationToken ct = default);
 }
