@@ -5,9 +5,10 @@ using TagLib;
 
 namespace Maestro.Core.Services;
 
+// TODO: track cache?
 public class LocalFileSearch(SettingsManager settings) : ITrackSearch
 {
-    private const int MaxArtSize = 256;
+    private const int MaxArtSize = 128;
     private const int JpegQuality = 85;
 
     public Task<List<Track>> SearchTracksAsync(string query, int limit, CancellationToken ct = default)
@@ -17,13 +18,18 @@ public class LocalFileSearch(SettingsManager settings) : ITrackSearch
 
         var tracks = fileNames.Select(GetTrack)
             .OfType<Track>()
-            .Where(x => x.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Where(x => x.Title.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || x.Artist.Contains(query, StringComparison.OrdinalIgnoreCase)
+                || x.Album.Contains(query, StringComparison.OrdinalIgnoreCase))
             .Take(limit)
+            .AsParallel()
+            .AsOrdered()
             .Select(AddArtUrl);
 
         return Task.Run(() => tracks.ToList(), ct);
     }
 
+    // TODO: seperate class if more services need this
     private static Track? GetTrack(string path)
     {
         try
