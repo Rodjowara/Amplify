@@ -17,39 +17,10 @@ Item {
         anchors.margins: Theme.spacing.large
         spacing: Theme.spacing.normal
 
-        RowLayout {
-            spacing: Theme.spacing.normal
-            Layout.fillWidth: true
-
-            Label {
-                text: qsTr("Playlist")
-                color: Theme.colors.text
-                font.pixelSize: Theme.fontSize.title
-            }
-
-            Label {
-                visible: root.search.isSpotifyConnected
-                text: qsTr("Spotify connected")
-                color: Theme.colors.primary
-                font.pixelSize: Theme.fontSize.small
-                padding: Theme.spacing.small
-                background: Rectangle {
-                    color: Theme.colors.primarySubtle
-                    radius: Theme.radius.small
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            AmplifyButton {
-                visible: !root.search.isSpotifyConnected
-                text: root.search.isConnecting ? qsTr("Connecting…") : qsTr("Connect Spotify")
-                enabled: !root.search.isConnecting
-                horizontalPadding: Theme.spacing.large
-                onClicked: root.search.connectSpotify()
-            }
+        Label {
+            text: qsTr("Playlist")
+            color: Theme.colors.text
+            font.pixelSize: Theme.fontSize.title
         }
 
         SearchDropdown {

@@ -4,7 +4,6 @@ import QtQuick.Layouts
 import Amplify
 
 Item {
-    required property var spotify
     required property var playlist
 
     ColumnLayout {
@@ -15,6 +14,7 @@ Item {
         RowLayout {
             spacing: Theme.spacing.normal
             Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
 
             TextField {
                 id: pathField
@@ -27,18 +27,6 @@ Item {
                 text: qsTr("Add to playlist")
                 enabled: pathField.text.trim() !== ""
                 onClicked: playlist.addFile(pathField.text)
-            }
-        }
-
-        ScrollView {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-
-            TextArea {
-                text: spotify.result
-                readOnly: true
-                selectByMouse: true
-                wrapMode: TextEdit.Wrap
             }
         }
     }

@@ -44,10 +44,6 @@ ApplicationWindow {
         id: errorModel
     }
 
-    SpotifyViewModel {
-        id: spotify
-    }
-
     SearchViewModel {
         id: searchModel
     }
@@ -87,7 +83,6 @@ ApplicationWindow {
                     playback: playback
                 }
                 SettingsPage {
-                    spotify: spotify
                     settings: settings
                 }
                 Loader {
@@ -98,7 +93,6 @@ ApplicationWindow {
                     }
                 }
                 DebugPage {
-                    spotify: spotify
                     playlist: playlist
                 }
             }
