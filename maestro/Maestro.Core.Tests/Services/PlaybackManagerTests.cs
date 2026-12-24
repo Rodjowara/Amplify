@@ -15,6 +15,7 @@ public class PlaybackManagerTests
     private readonly PlaybackManager _manager;
     private readonly Track _first = new("first", "First", new Uri("file:///first.mp3"));
     private readonly Track _second = new("second", "Second", new Uri("file:///second.mp3"));
+    private readonly Track _third = new("third", "Third", new Uri("file:///third.mp3"));
     private bool _playing;
 
     public PlaybackManagerTests()
@@ -165,6 +166,78 @@ public class PlaybackManagerTests
 
         _source.Verify(source => source.PlayAsync(_first, It.IsAny<CancellationToken>()), Times.Exactly(2));
         Assert.True(_playing);
+    }
+
+    [Fact]
+    public async Task TrackFinished_RepeatAllOnLastTrack_PlaysFirstTrack()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_second);
+        _manager.Repeat = RepeatMode.All;
+
+        FinishTrack();
+
+        VerifyPlayed(_first);
+        Assert.True(_playing);
+    }
+
+    [Fact]
+    public async Task TrackFinished_RepeatOne_ReplaysCurrentTrack()
+    {
+        await AddTracksAsync();
+        await _manager.PlayAsync(_first);
+        _manager.Repeat = RepeatMode.One;
+
+        FinishTrack();
+
+        _source.Verify(source => source.PlayAsync(_first, It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _source.Verify(source => source.PlayAsync(_second, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RemoveOnlyTrack_RepeatAll_StopsPlayback()
+    {
+        await _tracks.AddAsync(_first);
+        await _manager.PlayAsync(_first);
+        _manager.Repeat = RepeatMode.All;
+
+        await _tracks.RemoveAsync(_first.Id);
+
+        _source.Verify(source => source.PlayAsync(_first, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(_playing);
+    }
+
+    [Fact]
+    public async Task Shuffle_PlaysEveryTrackOnceThenStops()
+    {
+        await AddTracksAsync();
+        await _tracks.AddAsync(_third);
+        await _manager.PlayAsync(_first);
+        _manager.Shuffle = true;
+
+        FinishTrack();
+        FinishTrack();
+        Assert.True(_playing);
+        FinishTrack();
+
+        VerifyPlayed(_first);
+        VerifyPlayed(_second);
+        VerifyPlayed(_third);
+        Assert.False(_playing);
+    }
+
+    [Fact]
+    public async Task ShuffleOff_ContinuesInPlaylistOrder()
+    {
+        await AddTracksAsync();
+        await _tracks.AddAsync(_third);
+        await _manager.PlayAsync(_second);
+        _manager.Shuffle = true;
+        _manager.Shuffle = false;
+
+        await _manager.NextAsync();
+
+        VerifyPlayed(_third);
     }
 
     private async Task AddTracksAsync()
