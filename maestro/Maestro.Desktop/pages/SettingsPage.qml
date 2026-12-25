@@ -7,7 +7,6 @@ import components
 Item {
     id: root
 
-    required property var spotify
     required property var settings
 
     ColumnLayout {
@@ -48,28 +47,6 @@ Item {
             palette.highlightedText: Theme.colors.primaryText
             palette.mid: Theme.colors.primarySubtle
             indicator: null
-        }
-
-        Label {
-            text: qsTr("Spotify account")
-            color: Theme.colors.textSubtle
-            font.pixelSize: Theme.fontSize.small
-            font.capitalization: Font.AllUppercase
-            Layout.topMargin: Theme.spacing.large
-        }
-
-        AmplifyButton {
-            text: root.spotify.isConnected ? qsTr("Log out")
-                : root.spotify.isConnecting ? qsTr("Connecting…") : qsTr("Log in with Spotify")
-            enabled: !root.spotify.isConnecting
-            Layout.fillWidth: true
-            onClicked: root.spotify.isConnected ? root.spotify.disconnect() : root.spotify.connect()
-        }
-
-        Label {
-            text: root.spotify.isConnected ? qsTr("Connected as %1").arg(root.spotify.displayName) : qsTr("Not connected")
-            color: root.spotify.isConnected ? Theme.colors.online : Theme.colors.textSubtle
-            font.pixelSize: Theme.fontSize.normal
         }
 
         Label {
