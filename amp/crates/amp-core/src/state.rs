@@ -58,6 +58,7 @@ pub enum ChangeSource {
 
 pub struct AmpState {
     pub snapserver: Option<SnapserverAddress>,
+    pub name: String,
     pub volume_db: f32,
     pub master_volume_percent: u8,
     pub gain_tenths_db: i16,
@@ -135,6 +136,13 @@ impl AmpState {
         Ok(())
     }
 
+    pub fn set_name(&mut self, name: String) {
+        if self.name != name {
+            self.name = name;
+            self.notify_listeners();
+        }
+    }
+
     pub fn set_gain_tenths_db(&mut self, gain_tenths_db: i32) -> Result<(), String> {
         self.gain_tenths_db = check_gain_tenths_db(gain_tenths_db)?;
         self.notify_listeners();
@@ -174,6 +182,13 @@ impl AmpState {
     pub fn set_solo(&mut self, solo: bool) {
         if self.solo != solo {
             self.solo = solo;
+            self.notify_listeners();
+        }
+    }
+
+    pub fn set_solo_exists(&mut self, solo_exists: bool) {
+        if self.solo_exists != solo_exists {
+            self.solo_exists = solo_exists;
             self.notify_listeners();
         }
     }
@@ -245,6 +260,7 @@ impl AmpState {
 impl Default for AmpState {
     fn default() -> Self {
         Self { snapserver: None, 
+            name: "Slim Shady".to_string(),
             volume_db: DEFAULT_VOLUME_DB,
             master_volume_percent: DEFAULT_MASTER_VOLUME_PERCENT,
             gain_tenths_db: DEFAULT_GAIN_TENTHS_DB,
