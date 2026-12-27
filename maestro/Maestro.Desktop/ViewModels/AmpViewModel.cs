@@ -1,3 +1,5 @@
+using Maestro.Core.Errors;
+using Maestro.Core.Interfaces;
 using Maestro.Core.Models;
 using Maestro.Core.Services;
 using Maestro.Desktop.Utils;
@@ -12,6 +14,8 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
     public event PropertyChangedEventHandler? PropertyChanged;
 
     private readonly AmpConnection _connection;
+    private readonly IAmpManager _manager = GetRequiredService<IAmpManager>();
+    private readonly ErrorReporter _errors = GetRequiredService<ErrorReporter>();
     
     private readonly Throttle _volumeThrottle;
     private readonly Throttle _gainThrottle;
@@ -122,6 +126,23 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
     public void Dispose()
     {
         _connection.StateChanged -= OnStateChanged;
+    }
+
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        _errors.Run(async () =>
+        {
+            try
+            {
+                await _manager.SetSettingsAsync(Id, new AmpTuning { Name = name.Trim() });
+            }
+            finally
+            {
+                OnPropertyChanged(nameof(Name));
+            }
+        });
     }
 
     public void SetVolume(float volumeDb)

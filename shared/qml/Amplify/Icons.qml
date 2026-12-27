@@ -24,4 +24,5 @@ QtObject {
     readonly property url sidebar: Qt.resolvedUrl("icons/sidebar.svg")
     readonly property url folder: Qt.resolvedUrl("icons/folder.svg")
     readonly property url moon: Qt.resolvedUrl("icons/moon.svg")
+    readonly property url pencil: Qt.resolvedUrl("icons/pencil.svg")
 }
