@@ -128,7 +128,7 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
         _connection.StateChanged -= OnStateChanged;
     }
 
-    public void Rename(string name)
+    public void SetName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return;
 

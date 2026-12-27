@@ -52,7 +52,7 @@ Item {
                 EditableInputField {
                     text: root.amp.name
                     Layout.fillWidth: true
-                    onSave: newText => root.amp.rename(newText)
+                    onSave: newText => root.amp.setName(newText)
                 }
 
                 AmplifyStatusDot {
