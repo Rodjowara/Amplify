@@ -1,3 +1,5 @@
+using Maestro.Core.Errors;
+using Maestro.Core.Services;
 using Qt.Quick;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -9,19 +11,23 @@ public class SettingsViewModel : BaseViewModel, INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private string _musicFolder = "";
+    private readonly SettingsManager _settings;
+    private readonly ErrorReporter _errors;
 
-    public string MusicFolder
+    public SettingsViewModel()
     {
-        get => _musicFolder;
-        private set { if (_musicFolder == value) return; _musicFolder = value; OnPropertyChanged(); }
+        _settings = GetRequiredService<SettingsManager>();
+        _errors = GetRequiredService<ErrorReporter>();
     }
 
-    public void SetMusicFolder(string folderUrl)
+    public string MusicFolder => _settings.Current.MusicFolderPath;
+
+    public void SetMusicFolder(string folderUrl) => _errors.Run(async () =>
     {
-        // TODO: Dorijan
-        MusicFolder = new Uri(folderUrl).LocalPath;
-    }
+        var path = new Uri(folderUrl).LocalPath;
+        await _settings.SetMusicFolderAsync(path);
+        OnPropertyChanged(nameof(MusicFolder));
+    });
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

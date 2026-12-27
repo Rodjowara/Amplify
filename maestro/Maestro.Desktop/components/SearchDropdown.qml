@@ -14,7 +14,6 @@ TextField {
     readonly property int maxResultsHeight: 320
 
     placeholderText: qsTr("Search Spotify for songs or artists")
-    enabled: search.isSpotifyConnected
     implicitHeight: Theme.size.compactControlHeight
     leftPadding: searchIcon.x + searchIcon.width + Theme.spacing.small
     rightPadding: clearButton.width

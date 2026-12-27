@@ -13,6 +13,7 @@ var builder = Host.CreateApplicationBuilder(args);
 var services = builder.Services;
 
 services.AddSingleton<ErrorReporter>();
+services.AddSingleton<SettingsManager>();
 
 services.AddSingleton<IAmpManager, AmpManager>();
 services.AddSingleton<ITrackManager, TrackManager>();
@@ -25,7 +26,8 @@ services.AddSingleton<SnapcastServer>();
 services.AddHostedService(provider => provider.GetRequiredService<SnapcastServer>());
 
 services.AddSingleton<SpotifyConnection>();
-services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
+services.AddSingleton<ITrackSearch, LocalFileSearch>();
+//services.AddSingleton<ITrackSearch, SpotifyTrackSearch>();
 //services.AddSingleton<ITrackSearch, DummyTrackSearch>();
 
 using var host = builder.Build();

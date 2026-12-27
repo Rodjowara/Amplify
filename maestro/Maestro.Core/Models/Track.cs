@@ -1,5 +1,9 @@
 namespace Maestro.Core.Models;
 
+// TODO: use Guid as Id, calculate it from Location
+// TODO: make Album, Artist and ArtUrl nullable
+// TODO: remove FromFile and add it somewhere else
+
 /// <summary>
 /// A playable track. Location-Uri tells the source where to find it,
 /// e.g. <c>file:///music/song.mp3</c> (local) or later <c>spotify:track:...</c>.
