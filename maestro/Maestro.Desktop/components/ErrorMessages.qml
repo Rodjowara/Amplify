@@ -18,6 +18,8 @@ QtObject {
         case "SPOTIFY_NotConnected": return qsTr("Spotify is not connected.")
         case "SPOTIFY_Unexpected": return qsTr("Spotify reported an error: %1").arg(argument("message"))
         case "TRACK_AlreadyAdded": return qsTr("\"%1\" is already in the playlist.").arg(argument("title"))
+        case "IMPORT_AlreadyAdded": return qsTr("\"%1\" is already in the music folder.").arg(argument("name"))
+        case "IMPORT_UnsupportedFormat": return qsTr("\"%1\" is not a supported audio file.").arg(argument("name"))
         default: return qsTr("Something went wrong.")
         }
     }

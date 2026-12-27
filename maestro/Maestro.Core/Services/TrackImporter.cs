@@ -1,10 +1,28 @@
+using Maestro.Core.Errors;
+using Maestro.Core.Models;
+
 namespace Maestro.Core.Services;
 
 public class TrackImporter(SettingsManager settings)
 {
-    public Task ImportAsync(string path)
+    public Task<Track> ImportAsync(string path)
     {
-        var destination = Path.Combine(settings.Current.MusicFolderPath, Path.GetFileName(path));
-        return Task.Run(() => File.Copy(path, destination));
+        return Task.Run(() => Import(path));
+    }
+
+    private Track Import(string path)
+    {
+        var name = Path.GetFileName(path);
+        if (!LocalFileReader.IsSupported(path)) 
+            throw new MaestroException(ErrorCode.IMPORT_UnsupportedFormat, new { name });
+
+        var destination = Path.Combine(settings.Current.MusicFolderPath, name);
+        if (File.Exists(destination))
+            throw new MaestroException(ErrorCode.IMPORT_AlreadyAdded, new { name });
+
+        File.Copy(path, destination);
+
+        // TODO: merge in one
+        return LocalFileReader.AddArtUrl(LocalFileReader.ReadTrack(destination)!);
     }
 }
