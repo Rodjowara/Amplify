@@ -9,6 +9,7 @@ QtObject {
     readonly property url next: Qt.resolvedUrl("icons/next.svg")
     readonly property url shuffle: Qt.resolvedUrl("icons/shuffle.svg")
     readonly property url repeat: Qt.resolvedUrl("icons/repeat.svg")
+    readonly property url repeatOnce: Qt.resolvedUrl("icons/repeat-once.svg")
     readonly property url volume: Qt.resolvedUrl("icons/volume.svg")
     readonly property url playlist: Qt.resolvedUrl("icons/playlist.svg")
     readonly property url settings: Qt.resolvedUrl("icons/settings.svg")

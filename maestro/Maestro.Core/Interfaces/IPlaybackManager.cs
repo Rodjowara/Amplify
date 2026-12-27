@@ -8,6 +8,8 @@ public interface IPlaybackManager
     event Action<bool>? PlayingChanged;
 
     Track? Current { get; }
+    bool Shuffle { get; set; }
+    RepeatMode Repeat { get; set; }
     TimeSpan Position { get; }
 
     Task PlayAsync();

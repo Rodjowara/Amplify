@@ -44,10 +44,6 @@ ApplicationWindow {
         id: errorModel
     }
 
-    SpotifyViewModel {
-        id: spotify
-    }
-
     SearchViewModel {
         id: searchModel
     }
@@ -91,7 +87,6 @@ ApplicationWindow {
                     playback: playback
                 }
                 SettingsPage {
-                    spotify: spotify
                     settings: settings
                 }
                 Loader {
@@ -102,16 +97,16 @@ ApplicationWindow {
                     }
                 }
                 DebugPage {
-                    spotify: spotify
                     playlist: playlist
                 }
             }
         }
 
-        // TODO: shuffle/repeat need backend support (playlist).
         PlaybackDock {
             id: dock
             title: playback.trackTitle
+            repeat: playback.repeat
+            repeatOne: playback.repeatOne
             playing: playback.playing
             position: playback.position
             duration: playback.duration
@@ -121,6 +116,8 @@ ApplicationWindow {
             onNextClicked: playback.next()
             onSeekRequested: seconds => playback.seek(seconds)
             onVolumeChangeRequested: value => playback.setVolume(value)
+            onShuffleToggled: on => playback.setShuffle(on)
+            onRepeatClicked: playback.cycleRepeat()
         }
 
         Timer {
