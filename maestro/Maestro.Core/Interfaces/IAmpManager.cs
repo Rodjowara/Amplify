@@ -10,6 +10,6 @@ public interface IAmpManager
 
     Task AddAsync(string name, string ip);
     Task RemoveAsync(Guid id);
-    Task SetSettingsAsync(Guid id, AmpTuning tuning, CancellationToken ct = default);
+    Task UpdateAsync(Guid id, AmpTuning tuning, CancellationToken ct = default);
     Task SetVolumeAsync(float volume, CancellationToken ct = default);
 }

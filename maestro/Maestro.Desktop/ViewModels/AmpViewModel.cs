@@ -136,7 +136,7 @@ public class AmpViewModel : BaseViewModel, INotifyPropertyChanged, IDisposable
         {
             try
             {
-                await _manager.SetSettingsAsync(Id, new AmpTuning { Name = name.Trim() });
+                await _manager.UpdateAsync(Id, new AmpTuning { Name = name.Trim() });
             }
             finally
             {

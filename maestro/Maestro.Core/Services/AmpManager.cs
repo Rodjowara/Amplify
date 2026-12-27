@@ -72,7 +72,7 @@ public class AmpManager : IAmpManager, IDisposable
         await SyncWooferExistsAsync();
     }
 
-    public async Task SetSettingsAsync(Guid id, AmpTuning tuning, CancellationToken ct = default)
+    public async Task UpdateAsync(Guid id, AmpTuning tuning, CancellationToken ct = default)
     {
         if (!_connections.TryGetValue(id, out var connection)) return;
 
