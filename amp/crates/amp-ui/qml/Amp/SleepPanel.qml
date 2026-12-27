@@ -23,6 +23,15 @@ Item {
                 font.bold: true
             }
 
+            Text {
+                text: root.backend.ampName
+                visible: text !== ""
+                color: Theme.colors.textMuted
+                font.pixelSize: Theme.fontSize.large
+                elide: Text.ElideRight
+                Layout.maximumWidth: root.width / 4
+            }
+
             RowLayout {
                 spacing: Theme.spacing.small
 
@@ -37,6 +46,8 @@ Item {
                 }
             }
         }
+
+
 
         Rectangle {
             implicitWidth: 1
