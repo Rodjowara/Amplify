@@ -37,7 +37,7 @@ async fn watch_state(
     port: u32,
 ) -> Result<Streaming<WatchStateResponse>, tonic::Status> {
     client
-        .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port, track: None })
+        .watch_state(WatchStateRequest { snapcast_host: host.into(), snapcast_port: port, ..Default::default() })
         .await
         .map(|response| response.into_inner())
 }
@@ -165,6 +165,7 @@ async fn stores_the_track_sent_when_watching() {
             snapcast_host: "127.0.0.1".into(),
             snapcast_port: snap_port as u32,
             track: Some(track),
+            ..Default::default()
         })
         .await
         .unwrap();
@@ -202,6 +203,7 @@ async fn clears_the_track_when_watch_ends() {
             snapcast_host: "127.0.0.1".into(),
             snapcast_port: snap_port as u32,
             track: Some(TrackDto { title: "Song".into(), artist: "Artist".into(), art_url: String::new() }),
+            ..Default::default()
         })
         .await
         .unwrap()

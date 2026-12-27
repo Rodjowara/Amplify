@@ -86,7 +86,10 @@ impl AmpService for MaestroService {
         self.state
             .write()
             .expect("state lock poisoned")
-            .update(ChangeSource::Maestro, |state| state.set_track(track));
+            .update(ChangeSource::Maestro, |state| {
+                state.set_track(track);
+                state.set_name(req.amp_name);
+            });
 
         println!("Connection successful!");
 

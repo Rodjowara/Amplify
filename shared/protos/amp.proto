@@ -24,6 +24,7 @@ message WatchStateRequest
 {
 	string snapcast_host = 1;
 	uint32 snapcast_port = 2;
+	string amp_name = 4;
 
 	optional TrackDto track = 3;
 }
