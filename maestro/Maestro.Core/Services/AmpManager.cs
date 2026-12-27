@@ -53,6 +53,7 @@ public class AmpManager : IAmpManager, IDisposable
 
         _connections.Add(connection.Amp.Id, connection);
         connection.StatusChanged += () => _errors.Run(SyncWooferExistsAsync);
+        connection.StatusChanged += () => _errors.Run(SyncSoloExistsAsync);
 
         Added?.Invoke(connection);
 
@@ -69,7 +70,7 @@ public class AmpManager : IAmpManager, IDisposable
 
         Removed?.Invoke(connection);
 
-        await SyncWooferExistsAsync();
+        await Task.WhenAll(SyncWooferExistsAsync(), SyncSoloExistsAsync());
     }
 
     private Task SyncWooferExistsAsync()
@@ -79,6 +80,17 @@ public class AmpManager : IAmpManager, IDisposable
         var tasks = _connections.Values
             .Where(x => x.IsConnected)
             .Select(x => x.SetSettingsAsync(new AmpTuning { WooferExists = wooferExists }));
+
+        return Task.WhenAll(tasks);
+    }
+
+    private Task SyncSoloExistsAsync()
+    {
+        var soloExists = _connections.Values.Any(x => x.IsConnected && x.IsSolo);
+
+        var tasks = _connections.Values
+            .Where(x => x.IsConnected)
+            .Select(x => x.SetSettingsAsync(new AmpTuning { SoloExists = soloExists }));
 
         return Task.WhenAll(tasks);
     }
