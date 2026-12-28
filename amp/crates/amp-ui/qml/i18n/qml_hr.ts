@@ -117,24 +117,42 @@
     </message>
 </context>
 <context>
-    <name>TopBar</name>
+    <name>SleepPanel</name>
     <message>
-        <location filename="../Amp/TopBar.qml" line="19"/>
-        <source>Amp</source>
-        <translation>Pojačalo</translation>
-    </message>
-    <message>
-        <location filename="../Amp/TopBar.qml" line="28"/>
-        <source>No network</source>
-        <translation>Nema mreže</translation>
-    </message>
-    <message>
-        <location filename="../Amp/TopBar.qml" line="38"/>
+        <location filename="../Amp/SleepPanel.qml" line="34"/>
         <source>Paired to: Maestro</source>
         <translation>Upareno s: Maestro</translation>
     </message>
     <message>
-        <location filename="../Amp/TopBar.qml" line="38"/>
+        <location filename="../Amp/SleepPanel.qml" line="34"/>
+        <source>Not paired</source>
+        <translation>Nije upareno</translation>
+    </message>
+    <message>
+        <location filename="../Amp/SleepPanel.qml" line="64"/>
+        <source>Tap to wake</source>
+        <translation>Dodirnite za buđenje</translation>
+    </message>
+</context>
+<context>
+    <name>TopBar</name>
+    <message>
+        <location filename="../Amp/TopBar.qml" line="23"/>
+        <source>Sleep</source>
+        <translation>Mirovanje</translation>
+    </message>
+    <message>
+        <location filename="../Amp/TopBar.qml" line="41"/>
+        <source>No network</source>
+        <translation>Nema mreže</translation>
+    </message>
+    <message>
+        <location filename="../Amp/TopBar.qml" line="51"/>
+        <source>Paired to: Maestro</source>
+        <translation>Upareno s: Maestro</translation>
+    </message>
+    <message>
+        <location filename="../Amp/TopBar.qml" line="51"/>
         <source>Not paired</source>
         <translation>Nije upareno</translation>
     </message>
@@ -160,11 +178,6 @@
         <location filename="../main.qml" line="15"/>
         <source>Equalizer</source>
         <translation>Ekvilajzer</translation>
-    </message>
-    <message>
-        <location filename="../main.qml" line="19"/>
-        <source>Amp</source>
-        <translation>Pojačalo</translation>
     </message>
 </context>
 </TS>

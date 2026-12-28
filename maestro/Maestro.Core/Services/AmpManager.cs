@@ -11,6 +11,7 @@ public class AmpManager : IAmpManager, IDisposable
     private readonly IPlaybackManager _playback;
     private readonly ErrorReporter _errors;
     private readonly Dictionary<Guid, AmpConnection> _connections = new();
+    private string _language = "";
 
     public event Action<AmpConnection>? Added;
     public event Action<AmpConnection>? Removed;
@@ -53,6 +54,7 @@ public class AmpManager : IAmpManager, IDisposable
 
         _connections.Add(connection.Amp.Id, connection);
         connection.StatusChanged += () => _errors.Run(SyncWooferExistsAsync);
+        connection.StatusChanged += () => _errors.Run(SyncLanguageAsync);
 
         Added?.Invoke(connection);
 
@@ -83,6 +85,15 @@ public class AmpManager : IAmpManager, IDisposable
         return Task.WhenAll(tasks);
     }
 
+    private Task SyncLanguageAsync()
+    {
+        var tasks = _connections.Values
+            .Where(x => x.IsConnected)
+            .Select(x => x.SetLanguageAsync(_language));
+
+        return Task.WhenAll(tasks);
+    }
+
     private Task SetTrackAsync(Track? track, CancellationToken ct = default)
     {
         var tasks = _connections.Values
@@ -99,6 +110,12 @@ public class AmpManager : IAmpManager, IDisposable
             .Select(connection => connection.SetMasterVolumeAsync(volume, ct));
 
         return Task.WhenAll(tasks);
+    }
+
+    public Task SetLanguageAsync(string language)
+    {
+        _language = language;
+        return SyncLanguageAsync();
     }
 
     internal static void ValidateName(string name, IEnumerable<Amp> amps)

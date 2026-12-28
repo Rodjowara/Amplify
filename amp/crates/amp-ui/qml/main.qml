@@ -16,13 +16,19 @@ Window {
     ]
 
     width: 1480; height: 320; visible: true
-    title: qsTr("Amp")
+    title: "Amp"
     color: Theme.colors.background
 
     readonly property bool portraitDisplay: height > width
     readonly property int portraitRotation: 270
     readonly property int sleepDelayMsec: 10000
     property bool sleeping: false
+    readonly property string language: backend.language
+
+    onLanguageChanged: {
+        Qt.uiLanguage = ""
+        Qt.uiLanguage = language
+    }
 
     Component { id: nowPlayingPage; NowPlayingPage { backend: window.backend } }
     Component { id: channelPage; ChannelPage { backend: window.backend } }

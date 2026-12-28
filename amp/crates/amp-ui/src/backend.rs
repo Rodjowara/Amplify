@@ -73,6 +73,7 @@ impl AmpBackend {
     qproperty!("trackArtist", Read = track_artist, Notify = state_changed);
     qproperty!("trackArtUrl", Read = track_art_url, Notify = state_changed);
     qproperty!("ampName", Read = amp_name, Notify = state_changed);
+    qproperty!("language", Read = language, Notify = state_changed);
 
     fn volume_db(&self) -> f32 {
         self.state.read().expect("state lock poisoned").volume_db
@@ -201,6 +202,10 @@ impl AmpBackend {
 
     fn amp_name(&self) -> String {
         self.state.read().expect("state lock poisoned").name.clone()
+    }
+
+    fn language(&self) -> String {
+        self.state.read().expect("state lock poisoned").language.clone()
     }
 
     #[qsignal]

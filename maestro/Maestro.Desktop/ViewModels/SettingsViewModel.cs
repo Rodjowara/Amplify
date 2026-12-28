@@ -1,4 +1,5 @@
 using Maestro.Core.Errors;
+using Maestro.Core.Interfaces;
 using Maestro.Core.Services;
 using Qt.Quick;
 using System.ComponentModel;
@@ -13,11 +14,13 @@ public class SettingsViewModel : BaseViewModel, INotifyPropertyChanged
 
     private readonly SettingsManager _settings;
     private readonly ErrorReporter _errors;
+    private readonly IAmpManager _ampManager;
 
     public SettingsViewModel()
     {
         _settings = GetRequiredService<SettingsManager>();
         _errors = GetRequiredService<ErrorReporter>();
+        _ampManager = GetRequiredService<IAmpManager>();
     }
 
     public string MusicFolder => _settings.Current.MusicFolderPath;
@@ -28,6 +31,8 @@ public class SettingsViewModel : BaseViewModel, INotifyPropertyChanged
         await _settings.SetMusicFolderAsync(path);
         OnPropertyChanged(nameof(MusicFolder));
     });
+
+    public void SetLanguage(string language) => _errors.Run(() => _ampManager.SetLanguageAsync(language));
 
     protected virtual void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));

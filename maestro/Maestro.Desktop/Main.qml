@@ -13,6 +13,9 @@ ApplicationWindow {
     minimumWidth: 640; minimumHeight: 480
     color: Theme.colors.background
 
+    readonly property string language: Qt.uiLanguage || "en"
+    onLanguageChanged: settings.setLanguage(language)
+
     // Colors for plain Qt controls (TextField, ToolTip...) that don't use the Theme directly.
     palette {
         window: Theme.colors.background

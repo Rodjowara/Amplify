@@ -67,6 +67,7 @@ pub struct AmpState {
     pub solo: bool,
     pub channels: Channels,
     pub track: Option<Track>,
+    pub language: String,
     pub maestro_connected: bool,
     pub delay_usec: u32,
     pub phase: bool,
@@ -232,6 +233,13 @@ impl AmpState {
         }
     }
 
+    pub fn set_language(&mut self, language: String) {
+        if self.language != language {
+            self.language = language;
+            self.notify_listeners();
+        }
+    }
+
     pub fn update<T>(&mut self, source: ChangeSource, apply: impl FnOnce(&mut Self) -> T) -> T {
         self.updating = true;
         let result = apply(self);
@@ -273,6 +281,7 @@ impl Default for AmpState {
             woofer_exists: false,
             channels: Channels::default(), maestro_connected: false,
             track: None,
+            language: String::new(),
             delay_usec: DEFAULT_DELAY_USEC, 
             change_listeners: Vec::new(),
             updating: false,

@@ -29,7 +29,7 @@ Rectangle {
         }
 
         Text {
-            text: qsTr("Amp")
+            text: "Amp"
             color: Theme.colors.text
             font.pixelSize: Theme.fontSize.normal
             font.bold: true

@@ -17,7 +17,7 @@ Item {
             spacing: Theme.spacing.small
 
             Text {
-                text: qsTr("Amp")
+                text: "Amp"
                 color: Theme.colors.text
                 font.pixelSize: Theme.fontSize.title
                 font.bold: true

@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use amp_audio::output::PlaybackSource;
 use amp_control::proto::amp::amp_service_client::AmpServiceClient;
-use amp_control::proto::amp::{AmpSettings, SetTrackRequest, TrackDto, WatchStateRequest, WatchStateResponse};
+use amp_control::proto::amp::{AmpSettings, SetLanguageRequest, SetTrackRequest, TrackDto, WatchStateRequest, WatchStateResponse};
 use amp_core::state::{MAX_VOLUME_DB, MIN_VOLUME_DB, SharedState, SnapserverAddress, Track};
 use common::*;
 use tonic::Streaming;
@@ -190,6 +190,20 @@ async fn does_not_send_back_settings_after_a_new_track() {
 
     assert!(tokio::time::timeout(NO_UPDATE_WAIT, stream.message()).await.is_err());
     assert_eq!(fixture.state.read().unwrap().track.as_ref().unwrap().title, "Song");
+}
+
+#[tokio::test]
+async fn keeps_the_language_when_watch_ends() {
+    let mut fixture = start_amp().await;
+    let snap_port = start_test_snapserver().await;
+    let stream = watch_state(&mut fixture.client, "127.0.0.1", snap_port as u32).await.unwrap();
+
+    fixture.client.set_language(SetLanguageRequest { language: "hr".into() }).await.unwrap();
+    assert_eq!(fixture.state.read().unwrap().language, "hr");
+
+    drop(stream);
+    wait_until_stopped(&fixture).await;
+    assert_eq!(fixture.state.read().unwrap().language, "hr");
 }
 
 #[tokio::test]

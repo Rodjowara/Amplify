@@ -175,6 +175,16 @@ public class AmpConnection : IDisposable
         await _client.SetMasterVolumeAsync(request, null, Deadline, ct);
     }
 
+    public async Task SetLanguageAsync(string language, CancellationToken ct = default)
+    {
+        var request = new SetLanguageRequest
+        {
+            Language = language
+        };
+
+        await _client.SetLanguageAsync(request, null, Deadline, ct);
+    }
+
     private string GetLocalIpAddress()
     {
         var address = NetworkInterface.GetAllNetworkInterfaces()
