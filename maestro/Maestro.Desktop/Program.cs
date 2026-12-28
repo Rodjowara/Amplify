@@ -17,6 +17,7 @@ services.AddSingleton<SettingsManager>();
 
 services.AddSingleton<IAmpManager, AmpManager>();
 services.AddSingleton<ITrackManager, TrackManager>();
+services.AddSingleton<TrackImporter>();
 
 services.AddSingleton<IPlaybackSource, LocalFileSource>();
 services.AddSingleton<IPlaybackManager, PlaybackManager>();

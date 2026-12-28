@@ -44,6 +44,7 @@ QtObject {
         readonly property int controlHeight: 48
         readonly property int compactControlHeight: 40
         readonly property int icon: 20
+        readonly property int largeIcon: 96
         readonly property int statusDot: 10
         readonly property int sliderTrack: 4
         readonly property int sliderHandle: 14

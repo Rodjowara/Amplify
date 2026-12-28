@@ -22,4 +22,6 @@ public enum ErrorCode
     SPOTIFY_Unexpected,
 
     TRACK_AlreadyAdded,
+
+    IMPORT_UnsupportedFormat,
 }
