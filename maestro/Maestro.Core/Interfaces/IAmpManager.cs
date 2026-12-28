@@ -1,4 +1,5 @@
-﻿using Maestro.Core.Services;
+﻿using Maestro.Core.Models;
+using Maestro.Core.Services;
 
 namespace Maestro.Core.Interfaces;
 
@@ -9,5 +10,6 @@ public interface IAmpManager
 
     Task AddAsync(string name, string ip);
     Task RemoveAsync(Guid id);
+    Task UpdateAsync(Guid id, AmpTuning tuning, CancellationToken ct = default);
     Task SetVolumeAsync(float volume, CancellationToken ct = default);
 }

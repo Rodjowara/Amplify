@@ -72,6 +72,24 @@ public class AmpManager : IAmpManager, IDisposable
         await SyncWooferExistsAsync();
     }
 
+    public async Task UpdateAsync(Guid id, AmpTuning tuning, CancellationToken ct = default)
+    {
+        if (!_connections.TryGetValue(id, out var connection)) return;
+
+        if (tuning.Name is { } name)
+        {
+            var amps = _connections.Values.Select(x => x.Amp).Where(x => x.Id != id);
+            ValidateName(name, amps);
+
+            connection.Amp.Name = name;
+        }
+
+        // TODO: we might want this for specific setting
+        if (!connection.IsConnected) return;
+
+        await connection.SetSettingsAsync(tuning, ct);
+    }
+
     private Task SyncWooferExistsAsync()
     {
         var wooferExists = _connections.Values.Any(x => x.IsConnected && x.IsWoofer);

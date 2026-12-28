@@ -49,13 +49,10 @@ Item {
                     font.pixelSize: Theme.fontSize.large
                 }
 
-                Label {
+                EditableInputField {
                     text: root.amp.name
-                    color: Theme.colors.text
-                    font.pixelSize: Theme.fontSize.large
-                    font.bold: true
-                    elide: Text.ElideRight
                     Layout.fillWidth: true
+                    onSave: newText => root.amp.setName(newText)
                 }
 
                 AmplifyStatusDot {

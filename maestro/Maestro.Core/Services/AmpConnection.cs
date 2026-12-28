@@ -82,6 +82,7 @@ public class AmpConnection : IDisposable
                 {
                     SnapcastHost = GetLocalIpAddress(),
                     SnapcastPort = _options.SnapcastPort,
+                    AmpName = Amp.Name,
                     Track = playback.Current?.ToTrackDto(),
                 };
 
@@ -127,6 +128,7 @@ public class AmpConnection : IDisposable
     {
         var request = new AmpSettings();
 
+        if (setting.Name is { } name) request.Name = name;
         if (setting.VolumeDb is { } volumeDb) request.VolumeDb = volumeDb;
         if (setting.GainDb is { } gainDb) request.GainTenthsDb = (int)MathF.Round(gainDb * 10);
         if (setting.DelayMs is { } delayMs) request.DelayUsec = (uint)(delayMs * 1000);

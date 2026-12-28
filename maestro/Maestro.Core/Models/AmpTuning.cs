@@ -1,7 +1,9 @@
 ﻿namespace Maestro.Core.Models;
 
+// TODO: change name to AmpSetting
 public class AmpTuning
 {
+    public string? Name { get; init; }
     public float? VolumeDb { get; init; }
     public float? GainDb { get; init; }
     public float? DelayMs { get; init; }
