@@ -31,6 +31,7 @@ public class AmpConnection : IDisposable
     public Amp Amp { get; }
     public bool IsConnected { get; private set; }
     public bool IsWoofer { get; private set; }
+    public bool IsSolo { get; private set; }
 
     public event Action<AmpState>? StateChanged;
     internal event Action? StatusChanged;
@@ -89,7 +90,7 @@ public class AmpConnection : IDisposable
                 using var call = _client.WatchState(request, cancellationToken: ct);
                 await foreach (var response in call.ResponseStream.ReadAllAsync(ct))
                 {
-                    SetStatus(true, response.Settings.Woofer);
+                    SetStatus(true, response.Settings.Woofer, response.Settings.Solo);
 
                     var state = new AmpState
                     {
@@ -116,7 +117,7 @@ public class AmpConnection : IDisposable
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (MaestroException) { }
 
-            SetStatus(false, false);
+            SetStatus(false, false, false);
             StateChanged?.Invoke(new AmpState { IsOnline = false });
 
             try { await Task.Delay(TimeSpan.FromMilliseconds(500), ct); }
@@ -139,21 +140,23 @@ public class AmpConnection : IDisposable
         if (setting.Woofer is { } woofer) request.Woofer = woofer;
         if (setting.WooferExists is { } wooferExists) request.WooferExists = wooferExists;
         if (setting.Solo is { } solo) request.Solo = solo;
+        if (setting.SoloExists is { } soloExists) request.SoloExists = soloExists;
         if (setting.CrossoverHz is { } crossoverHz) request.CrossoverHz = crossoverHz;
 
         request.EqGainsDb.Add(setting.EqGainsDb);
 
         await _client.SetSettingsAsync(request, null, Deadline, ct);
 
-        if (setting.Woofer is { } isWoofer) SetStatus(IsConnected, isWoofer);
+        SetStatus(IsConnected, setting.Woofer ?? IsWoofer, setting.Solo ?? IsSolo);
     }
 
-    private void SetStatus(bool isConnected, bool isWoofer)
+    private void SetStatus(bool isConnected, bool isWoofer, bool isSolo)
     {
-        if (IsConnected == isConnected && IsWoofer == isWoofer) return;
+        if (IsConnected == isConnected && IsWoofer == isWoofer && IsSolo == isSolo) return;
 
         IsConnected = isConnected;
         IsWoofer = isWoofer;
+        IsSolo = isSolo;
         StatusChanged?.Invoke();
     }
 

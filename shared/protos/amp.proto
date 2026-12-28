@@ -37,6 +37,7 @@ message AmpSettings {
 	optional bool muted = 5;
 	optional bool left = 6;
 	optional bool right = 7;
+	// TODO: enum for solo and woofer?
 	optional bool woofer = 8;
 	optional bool solo = 9;
 	optional bool solo_exists = 10;

@@ -14,6 +14,7 @@ public class AmpTuning
     public bool? Woofer { get; init; }
     public bool? WooferExists { get; init; }
     public bool? Solo { get; init; }
+    public bool? SoloExists { get; init; }
     public float? CrossoverHz { get; init; }
     public Dictionary<uint, int> EqGainsDb { get; init; } = [];
 }
