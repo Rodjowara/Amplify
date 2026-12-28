@@ -23,6 +23,5 @@ public enum ErrorCode
 
     TRACK_AlreadyAdded,
 
-    IMPORT_AlreadyAdded,
     IMPORT_UnsupportedFormat,
 }

@@ -17,10 +17,8 @@ public class TrackImporter(SettingsManager settings)
             throw new MaestroException(ErrorCode.IMPORT_UnsupportedFormat, new { name });
 
         var destination = Path.Combine(settings.Current.MusicFolderPath, name);
-        if (File.Exists(destination))
-            throw new MaestroException(ErrorCode.IMPORT_AlreadyAdded, new { name });
-
-        File.Copy(path, destination);
+        if (!File.Exists(destination))
+            File.Copy(path, destination);
 
         // TODO: merge in one
         return LocalFileReader.AddArtUrl(LocalFileReader.ReadTrack(destination)!);
